@@ -1,0 +1,184 @@
+{% extends 'base.html' %}
+{% block title %}Student Details{% endblock %}
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <h2 class="mb-1">{{ profile.user.get_full_name|default:profile.user.username }}</h2>
+            <p class="text-muted mb-0">PRN: {{ profile.prn }}</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{% url 'accounts:student_library_card' profile.pk %}" class="btn btn-outline-info">
+                <i class="bi bi-qr-code me-1"></i>Library Card
+            </a>
+            <a href="{% url 'accounts:student_no_dues_status' profile.pk %}" class="btn btn-outline-success">
+                <i class="bi bi-patch-check me-1"></i>No Dues Certificate
+            </a>
+            <a href="{% url 'accounts:student_edit' profile.pk %}" class="btn btn-outline-primary">Edit</a>
+            <form method="post" action="{% url 'accounts:toggle_student_status' profile.pk %}">
+                {% csrf_token %}
+                <button type="submit" class="btn {% if profile.user.is_active %}btn-outline-danger{% else %}btn-outline-success{% endif %}">
+                    {% if profile.user.is_active %}Deactivate{% else %}Activate{% endif %}
+                </button>
+            </form>
+            <a href="{% url 'accounts:student_list' %}" class="btn btn-secondary">Back</a>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-sm-6">
+            <div class="card metric-card h-100"><div class="card-body">
+                <div class="metric-label">Fines collected</div>
+                <h3 class="mb-0">₹{{ total_fines_collected }}</h3>
+            </div></div>
+        </div>
+        <div class="col-sm-6">
+            <div class="card metric-card h-100"><div class="card-body">
+                <div class="metric-label">Outstanding fines</div>
+                <h3 class="mb-0">₹{{ total_fines_outstanding }}</h3>
+            </div></div>
+        </div>
+    </div>
+
+    <div class="row g-4 mb-4">
+        <div class="col-xl-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <h5 class="card-title">Student profile</h5>
+                    <ul class="list-group list-group-flush">
+                        <li class="list-group-item"><strong>Email:</strong> {{ profile.email }}</li>
+                        <li class="list-group-item"><strong>Branch:</strong> {{ profile.branch.name }}</li>
+                        <li class="list-group-item"><strong>Year:</strong> {{ profile.get_academic_year_display }}</li>
+                        <li class="list-group-item"><strong>Status:</strong> {% if profile.user.is_active %}Active{% else %}Inactive{% endif %}</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-8">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white py-3">
+                    <h5 class="mb-0">Current loans</h5>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead><tr><th>Book</th><th>Accession number</th><th>Due date</th><th>Status</th></tr></thead>
+                        <tbody>
+                            {% for loan in active_loans %}
+                            <tr>
+                                <td>{{ loan.book_copy.book.title }}</td>
+                                <td class="text-nowrap">{{ loan.book_copy.accession_number }}</td>
+                                <td class="text-nowrap">{{ loan.due_date }}</td>
+                                <td><span class="badge bg-primary">{{ loan.get_status_display }}</span></td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="4" class="text-center text-muted py-4">No active loans.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <section class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white py-3">
+            <h5 class="mb-0">Issue and return history</h5>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead><tr><th>Book</th><th>Accession number</th><th>Branch</th><th>Issued</th><th>Due</th><th>Returned</th><th>Status</th></tr></thead>
+                <tbody>
+                    {% for loan in loan_history %}
+                    <tr>
+                        <td>{{ loan.book_copy.book.title }}</td>
+                        <td class="text-nowrap">{{ loan.book_copy.accession_number }}</td>
+                        <td>{{ loan.book_copy.branch.name|default:'Unassigned' }}</td>
+                        <td class="text-nowrap">{{ loan.issue_date|date:'d M Y, h:i A' }}</td>
+                        <td class="text-nowrap">{{ loan.due_date }}</td>
+                        <td class="text-nowrap">{{ loan.return_date|date:'d M Y, h:i A'|default:'—' }}</td>
+                        <td><span class="badge {% if loan.status == 'issued' %}bg-primary{% elif loan.status == 'lost' %}bg-danger{% else %}bg-secondary{% endif %}">{{ loan.get_status_display }}</span></td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="7" class="text-center text-muted py-4">No loan history.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if loan_history.paginator.num_pages > 1 %}
+        <div class="card-footer d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <small class="text-muted">Page {{ loan_history.number }} of {{ loan_history.paginator.num_pages }}</small>
+            <div class="btn-group btn-group-sm">
+                {% if loan_history.has_previous %}<a class="btn btn-outline-secondary" href="?loans_page={{ loan_history.previous_page_number }}">Previous</a>{% endif %}
+                {% if loan_history.has_next %}<a class="btn btn-outline-secondary" href="?loans_page={{ loan_history.next_page_number }}">Next</a>{% endif %}
+            </div>
+        </div>
+        {% endif %}
+    </section>
+
+    <section class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white py-3">
+            <h5 class="mb-0">Renewal history</h5>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead><tr><th>Renewed on</th><th>Renewed by</th><th>Details</th></tr></thead>
+                <tbody>
+                    {% for renewal in renewal_history %}
+                    <tr>
+                        <td class="text-nowrap">{{ renewal.timestamp|date:'d M Y, h:i A' }}</td>
+                        <td>{% if renewal.user %}{{ renewal.user.get_full_name|default:renewal.user.username }}{% else %}—{% endif %}</td>
+                        <td>{{ renewal.description }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="3" class="text-center text-muted py-4">No renewal history.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if renewal_history.paginator.num_pages > 1 %}
+        <div class="card-footer d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <small class="text-muted">Page {{ renewal_history.number }} of {{ renewal_history.paginator.num_pages }}</small>
+            <div class="btn-group btn-group-sm">
+                {% if renewal_history.has_previous %}<a class="btn btn-outline-secondary" href="?renewals_page={{ renewal_history.previous_page_number }}">Previous</a>{% endif %}
+                {% if renewal_history.has_next %}<a class="btn btn-outline-secondary" href="?renewals_page={{ renewal_history.next_page_number }}">Next</a>{% endif %}
+            </div>
+        </div>
+        {% endif %}
+    </section>
+
+    <section class="card border-0 shadow-sm">
+        <div class="card-header bg-white py-3">
+            <h5 class="mb-0">Fine history</h5>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead><tr><th>Date</th><th>Book</th><th>Reason</th><th>Amount</th><th>Status</th><th>Receipt</th><th>Collected by</th></tr></thead>
+                <tbody>
+                    {% for fine in fine_history %}
+                    <tr>
+                        <td class="text-nowrap">{{ fine.created_at|date:'d M Y' }}</td>
+                        <td>{{ fine.loan.book_copy.book.title }}<div class="small text-muted">{{ fine.loan.book_copy.accession_number }}</div></td>
+                        <td>{{ fine.reason }}</td>
+                        <td class="text-nowrap">₹{{ fine.amount }}</td>
+                        <td>{% if fine.is_paid %}<span class="badge bg-success">Paid</span>{% else %}<span class="badge bg-warning text-dark">Outstanding</span>{% endif %}</td>
+                        <td>{{ fine.receipt_number|default:'—' }}</td>
+                        <td>{% if fine.collected_by %}{{ fine.collected_by.get_full_name|default:fine.collected_by.username }}<div class="small text-muted">{{ fine.paid_date|date:'d M Y, h:i A' }}</div>{% else %}—{% endif %}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="7" class="text-center text-muted py-4">No fine history.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if fine_history.paginator.num_pages > 1 %}
+        <div class="card-footer d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <small class="text-muted">Page {{ fine_history.number }} of {{ fine_history.paginator.num_pages }}</small>
+            <div class="btn-group btn-group-sm">
+                {% if fine_history.has_previous %}<a class="btn btn-outline-secondary" href="?fines_page={{ fine_history.previous_page_number }}">Previous</a>{% endif %}
+                {% if fine_history.has_next %}<a class="btn btn-outline-secondary" href="?fines_page={{ fine_history.next_page_number }}">Next</a>{% endif %}
+            </div>
+        </div>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}

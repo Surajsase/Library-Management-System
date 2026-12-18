@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% block title %}QR Code{% endblock %}
+{% block content %}
+<div class="container py-4">
+    <div class="card border-0 shadow-sm mx-auto" style="max-width: 500px;">
+        <div class="card-body text-center p-4">
+            <h3 class="mb-3">{{ copy.book.title }}</h3>
+            <img src="{{ copy.qr_code.url }}" alt="QR Code" class="img-fluid border rounded p-2 bg-white" style="max-width: 250px;" />
+            <p class="mb-0 mt-3">Accession: {{ copy.accession_number }}</p>
+        </div>
+    </div>
+</div>
+{% endblock %}

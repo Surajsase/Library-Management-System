@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+{% block title %}Reservations{% endblock %}
+{% block content %}
+<div class="container-fluid py-4">
+    <h2 class="mb-3">Reservations</h2>
+    <div class="alert alert-info">
+        <strong>How the waiting list works</strong>
+        <ul class="mb-0 mt-2">
+            <li>Reservations queue students for titles with no unheld copy available.</li>
+            <li>When a copy is offered, the student has {{ hold_days }} days to collect it. If the hold expires, the reservation expires and the next student can be notified.</li>
+            <li>Reservations do not use a student's 3-book limit; the limit applies when a copy is issued.</li>
+            <li>Active reservations prevent renewal of that title so waiting students can receive the next copy.</li>
+        </ul>
+    </div>
+    <div class="card border-0 shadow-sm">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0 align-middle">
+                    <thead><tr><th>Student</th><th>Book</th><th>Status</th><th>Reserved</th><th></th></tr></thead>
+                    <tbody>
+                        {% for reservation in reservations %}
+                        <tr>
+                            <td>{{ reservation.student.user.get_full_name|default:reservation.student.user.username }}</td>
+                            <td>{{ reservation.book.title }}</td>
+                            <td><span class="badge {% if reservation.status == 'available' %}bg-success{% else %}bg-warning text-dark{% endif %}">{{ reservation.get_status_display }}</span></td>
+                            <td>{{ reservation.reserved_date|date:'Y-m-d' }}</td>
+                            <td>
+                                {% if reservation.status == 'available' and reservation.notified_date %}
+                                <small class="text-muted">Available since {{ reservation.notified_date|date:'Y-m-d' }} · {{ hold_days }}-day pickup period</small>
+                                {% endif %}
+                                <form method="post" action="{% url 'library:cancel_reservation' reservation.pk %}">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">Cancel</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="5" class="text-center text-muted py-4">No reservations.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

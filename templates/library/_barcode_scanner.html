@@ -1,0 +1,61 @@
+{% load static %}
+<!-- Shared Universal Barcode & QR Code Camera Scanner Modal -->
+<div class="modal fade" id="cameraScannerModal" tabindex="-1" aria-labelledby="cameraScannerModalLabel" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-primary text-white py-3">
+                <h5 class="modal-title d-flex align-items-center mb-0" id="cameraScannerModalLabel">
+                    <i class="bi bi-qr-code-scan me-2 fs-5"></i>
+                    <span>Barcode & QR Code Scanner</span>
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close" id="btn-close-scanner-modal"></button>
+            </div>
+
+            <div class="modal-body p-3">
+                <!-- Target field badge and live status -->
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1 fs-6 fw-normal" id="scannerTargetBadge">
+                        <i class="bi bi-bullseye me-1"></i>Target: <strong id="scannerTargetName">Student PRN</strong>
+                    </span>
+                    <span class="badge bg-light text-muted border px-2 py-1" id="scannerStatusBadge">
+                        <span class="spinner-grow spinner-grow-sm text-primary me-1 align-middle" role="status"></span>Connecting...
+                    </span>
+                </div>
+
+                <!-- Camera selector dropdown (shown when > 1 camera detected) -->
+                <div class="mb-2" id="scannerCameraSelectWrapper" style="display: none;">
+                    <label for="scannerCameraSelect" class="form-label small fw-semibold text-muted mb-1">
+                        <i class="bi bi-camera me-1"></i>Switch Camera:
+                    </label>
+                    <select id="scannerCameraSelect" class="form-select form-select-sm"></select>
+                </div>
+
+                <!-- Scanner Viewfinder Box -->
+                <div class="position-relative bg-dark rounded overflow-hidden text-center mx-auto" style="min-height: 260px; max-width: 100%;">
+                    <div id="modal-qr-reader" style="width: 100%;"></div>
+                    <div id="scannerLaser" class="scanner-laser" style="display: none;"></div>
+                    <div id="scannerLoadingPlaceholder" class="p-4 text-white d-flex flex-column align-items-center justify-content-center" style="min-height: 240px;">
+                        <div class="spinner-border text-primary mb-2" role="status"></div>
+                        <div class="small text-light">Initializing camera scanner...</div>
+                    </div>
+                </div>
+
+                <div class="small text-muted text-center mt-2">
+                    <i class="bi bi-info-circle me-1"></i>Align Student ID QR code or Book barcode inside the square frame.
+                </div>
+
+                <!-- Alert Message Box (for errors, permissions, tips) -->
+                <div id="scannerAlert" class="alert alert-warning small mt-3 mb-0" style="display: none;"></div>
+            </div>
+
+            <div class="modal-footer py-2 bg-light">
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">
+                    <i class="bi bi-x-circle me-1"></i>Close
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="{% static 'js/html5-qrcode.min.js' %}"></script>
+<script src="{% static 'js/barcode_scanner.js' %}" defer></script>

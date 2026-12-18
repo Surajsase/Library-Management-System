@@ -1,0 +1,138 @@
+{% extends 'base.html' %}
+{% block title %}Loan History{% endblock %}
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h2 class="mb-0">Loan history</h2>
+            <p class="text-muted small mb-0">Complete borrowing records for both students and college staff.</p>
+        </div>
+        <a href="{% url 'library:report_loans' %}?export=csv{% if request.GET.urlencode %}&{{ request.GET.urlencode }}{% endif %}" class="btn btn-primary">
+            <i class="bi bi-file-earmark-spreadsheet me-1"></i>Export CSV
+        </a>
+    </div>
+    <div class="mb-3">
+        <h5 class="mb-2">Currently issued copies by branch (Students &amp; Staff)</h5>
+        <div class="row g-3">
+            {% for branch in loan_branch_summaries %}
+            <div class="col-sm-6 col-xl-3">
+                <div class="card h-100"><div class="card-body d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="text-muted small">{{ branch.book_copy__branch__name }}</div>
+                        <strong class="fs-4">{{ branch.issued_count }}</strong>
+                        <div class="small text-muted">active loan{{ branch.issued_count|pluralize }}</div>
+                    </div>
+                    <span class="metric-icon"><i class="bi bi-book"></i></span>
+                </div></div>
+            </div>
+            {% empty %}
+            <div class="col-12"><div class="alert alert-light border mb-0">No books are currently issued across your authorized branches.</div></div>
+            {% endfor %}
+        </div>
+    </div>
+    <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body">
+            <form method="get" class="row g-2 align-items-end">
+                <div class="col-md-2">
+                    <label class="form-label small text-muted mb-1">From issue date</label>
+                    <input type="date" name="start_date" value="{{ start_date }}" class="form-control">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small text-muted mb-1">To issue date</label>
+                    <input type="date" name="end_date" value="{{ end_date }}" class="form-control">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small text-muted mb-1">Borrower</label>
+                    <select name="borrower_type" class="form-select">
+                        <option value="">All borrowers</option>
+                        <option value="student" {% if selected_borrower_type == 'student' %}selected{% endif %}>Students only</option>
+                        <option value="staff" {% if selected_borrower_type == 'staff' %}selected{% endif %}>Staff only</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small text-muted mb-1">Loan status</label>
+                    <select name="status" class="form-select">
+                        <option value="">All statuses</option>
+                        <option value="issued" {% if selected_status == 'issued' %}selected{% endif %}>Issued</option>
+                        <option value="returned" {% if selected_status == 'returned' %}selected{% endif %}>Returned</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small text-muted mb-1">Copy branch</label>
+                    <select name="branch" class="form-select">
+                        <option value="">All authorized branches</option>
+                        {% for branch in branches %}
+                        <option value="{{ branch.pk }}" {% if selected_branch == branch.pk|stringformat:'s' %}selected{% endif %}>{{ branch.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-1">
+                    <button type="submit" class="btn btn-primary w-100">Apply</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    <div class="card border-0 shadow-sm">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0 align-middle">
+                    <thead>
+                        <tr>
+                            <th>Borrower</th>
+                            <th>Type</th>
+                            <th>Borrower Dept</th>
+                            <th>Copy branch</th>
+                            <th>Book Title</th>
+                            <th>Accession No</th>
+                            <th>Issue Date</th>
+                            <th>Due Date</th>
+                            <th>Return Date</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for loan in loans %}
+                        <tr>
+                            <td>
+                                <strong>{{ loan.borrower_name }}</strong>
+                                <div class="small text-muted font-monospace">{{ loan.borrower_id }}</div>
+                            </td>
+                            <td>
+                                <span class="badge {{ loan.borrower_badge_class }}">{{ loan.borrower_type }}</span>
+                            </td>
+                            <td>{{ loan.borrower_dept }}</td>
+                            <td>{{ loan.book_copy.branch.name|default:'Unassigned' }}</td>
+                            <td>{{ loan.book_copy.book.title }}</td>
+                            <td><span class="badge bg-light text-dark border font-monospace">{{ loan.book_copy.accession_number }}</span></td>
+                            <td>{{ loan.issue_date|date:'Y-m-d' }}</td>
+                            <td>
+                                {{ loan.due_date }}
+                                {% if loan.is_overdue %}
+                                    <div class="small text-danger">({{ loan.overdue_days }}d overdue)</div>
+                                {% endif %}
+                            </td>
+                            <td>{{ loan.return_date|date:'Y-m-d'|default:'-' }}</td>
+                            <td>
+                                {% if loan.status == 'issued' %}
+                                    {% if loan.is_overdue %}
+                                        <span class="badge bg-danger">Overdue</span>
+                                    {% else %}
+                                        <span class="badge bg-warning-subtle text-warning-emphasis">Issued</span>
+                                    {% endif %}
+                                {% elif loan.status == 'returned' %}
+                                    <span class="badge bg-success-subtle text-success">Returned</span>
+                                {% else %}
+                                    <span class="badge bg-secondary">{{ loan.status_display }}</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="10" class="text-center text-muted py-4">No loans found matching the criteria.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

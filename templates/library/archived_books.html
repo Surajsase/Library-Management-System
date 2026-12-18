@@ -1,0 +1,40 @@
+{% extends 'base.html' %}
+{% block title %}Archived Books{% endblock %}
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <h2 class="mb-1">Archived books</h2>
+            <p class="text-muted mb-0">Archived titles are hidden from the active catalogue. Restore a title to make it visible again.</p>
+        </div>
+        <a href="{% url 'library:book_list' %}" class="btn btn-outline-secondary">Back to catalogue</a>
+    </div>
+    <div class="card border-0 shadow-sm">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead><tr><th>Title</th><th>Author</th><th>ISBN</th><th>Active copies</th><th></th></tr></thead>
+                <tbody>
+                    {% for book in books %}
+                    <tr>
+                        <td><a href="{% url 'library:book_detail' book.pk %}">{{ book.title }}</a></td>
+                        <td>{{ book.author }}</td>
+                        <td>{{ book.isbn|default:'-' }}</td>
+                        <td>{{ book.active_copy_count }}</td>
+                        <td class="text-end">
+                            <form method="post" action="{% url 'library:book_restore' book.pk %}" onsubmit="return confirm('Restore this book to the active catalogue?');">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-sm btn-outline-success">
+                                    <i class="bi bi-arrow-counterclockwise me-1"></i>Restore
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="5" class="text-center text-muted py-4">There are no archived books.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

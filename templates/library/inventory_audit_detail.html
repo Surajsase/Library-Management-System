@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+{% block title %}{{ audit.name }}{% endblock %}
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <h2 class="mb-1">{{ audit.name }}</h2>
+            <p class="text-muted mb-0">{{ audit.branch.name|default:'All branches' }} · Started {{ audit.created_at|date:'Y-m-d H:i' }}</p>
+        </div>
+        <a href="{% url 'library:inventory_audits' %}" class="btn btn-outline-secondary">All audits</a>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-4"><div class="card border-0 shadow-sm"><div class="card-body"><div class="text-muted small">Snapshot copies</div><strong class="fs-4">{{ item_count }}</strong></div></div></div>
+        <div class="col-md-4"><div class="card border-0 shadow-sm"><div class="card-body"><div class="text-muted small">Found</div><strong class="fs-4 text-success">{{ found_count }}</strong></div></div></div>
+        <div class="col-md-4"><div class="card border-0 shadow-sm"><div class="card-body"><div class="text-muted small">{% if audit.is_complete %}Unchecked / missing{% else %}Not yet checked{% endif %}</div><strong class="fs-4 {% if missing_count %}text-warning{% endif %}">{{ missing_count }}</strong></div></div></div>
+    </div>
+
+    {% if not audit.is_complete %}
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body">
+            <h5 class="card-title">Scan a copy</h5>
+            <form method="post" class="row g-2 align-items-end">
+                {% csrf_token %}
+                <div class="col-md-8">
+                    <label class="form-label" for="{{ form.accession_number.id_for_label }}">{{ form.accession_number.label }}</label>
+                    <div class="input-group">
+                        {{ form.accession_number }}
+                        <button class="btn btn-outline-secondary" type="button" data-barcode-scan data-target="{{ form.accession_number.id_for_label }}" data-target-name="Copy Accession Number" title="Scan Barcode with Camera"><i class="bi bi-camera me-1"></i>Scan</button>
+                    </div>
+                    {% if form.accession_number.errors %}<div class="text-danger small">{{ form.accession_number.errors|join:', ' }}</div>{% endif %}
+                </div>
+                <div class="col-md-4"><button type="submit" class="btn btn-primary">Mark found</button></div>
+            </form>
+            <p class="form-text mb-0 mt-2">Only copies in this audit's original snapshot can be scanned. Completing an audit records unchecked copies as discrepancies; it does not change circulation or fine records.</p>
+        </div>
+    </div>
+    {% else %}
+    <div class="alert alert-secondary">Completed {{ audit.completed_at|date:'Y-m-d H:i' }}. The audit results are read-only.</div>
+    {% endif %}
+
+    <div class="card border-0 shadow-sm">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead><tr><th>Accession</th><th>Book</th><th>Branch</th><th>Result</th><th>Checked at</th></tr></thead>
+                <tbody>
+                    {% for item in items %}
+                    <tr>
+                        <td class="fw-semibold">{{ item.accession_number }}</td>
+                        <td>{{ item.book_title }}</td>
+                        <td>{{ item.branch_name|default:'Unassigned' }}</td>
+                        <td>{% if item.is_found %}<span class="badge bg-success">Found</span>{% elif audit.is_complete %}<span class="badge bg-danger">Missing / unchecked</span>{% else %}<span class="badge bg-light text-dark">Not checked</span>{% endif %}</td>
+                        <td>{{ item.checked_at|date:'Y-m-d H:i'|default:'-' }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="5" class="text-center text-muted py-4">There were no active copies in this audit snapshot.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if not audit.is_complete %}
+        <div class="card-footer bg-white d-flex justify-content-between align-items-center">
+            <span class="small text-muted">Complete the audit when all locations have been checked.</span>
+            <form method="post" action="{% url 'library:complete_inventory_audit' audit.pk %}" onsubmit="return confirm('Complete this audit? Unchecked copies will be recorded as discrepancies.');">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-outline-danger">Complete audit</button>
+            </form>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% include 'library/_barcode_scanner.html' %}
+{% endblock %}

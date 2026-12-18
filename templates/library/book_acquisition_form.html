@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% block title %}Record book purchase{% endblock %}
+{% block content %}
+<div class="container py-4">
+    <div class="card border-0 shadow-sm mx-auto" style="max-width: 760px;">
+        <div class="card-body p-4">
+            <h2 class="mb-1">Record book purchase</h2>
+            <p class="text-muted mb-4">{{ book.title }} by {{ book.author }}</p>
+            <div class="alert alert-info">
+                Enter the accession number of every physical copy in this purchase. Existing unlinked copies at this branch are attached to the batch; a copy record is created only for an accession number not already in the catalog. Copies already linked to a purchase batch cannot be counted again.
+            </div>
+            <form method="post" novalidate>
+                {% csrf_token %}
+                {% for field in form %}
+                <div class="mb-3">
+                    <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                    {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+                    {% if field.errors %}<div class="text-danger small mt-1">{{ field.errors|join:', ' }}</div>{% endif %}
+                </div>
+                {% endfor %}
+                <div class="d-flex gap-2">
+                    <button class="btn btn-success" type="submit">Record purchase and add copies</button>
+                    <a class="btn btn-outline-secondary" href="{% url 'library:book_detail' book.pk %}">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

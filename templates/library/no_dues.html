@@ -1,0 +1,152 @@
+{% extends 'base.html' %}
+{% block title %}Library No-Dues Clearance{% endblock %}
+{% block content %}
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <div>
+                    <h2 class="mb-1">Library No-Dues Clearance</h2>
+                    <p class="text-muted mb-0">Official academic and examination clearance status.</p>
+                </div>
+                {% if is_clear %}
+                <a href="{% if request.user.is_student %}{% url 'library:download_no_dues_certificate_self' %}{% else %}{% url 'library:download_no_dues_certificate' student_pk=profile.pk %}{% endif %}" class="btn btn-success shadow-sm">
+                    <i class="bi bi-file-earmark-pdf-fill me-1"></i>Download Certificate (PDF)
+                </a>
+                {% endif %}
+            </div>
+
+            <!-- Student Summary Card -->
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header bg-white py-3">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">Student Particulars</h5>
+                        {% if is_clear %}
+                        <span class="badge bg-success-subtle text-success fs-6"><i class="bi bi-patch-check-fill me-1"></i>All Dues Cleared</span>
+                        {% else %}
+                        <span class="badge bg-warning-subtle text-warning-emphasis fs-6"><i class="bi bi-exclamation-triangle-fill me-1"></i>Clearance Pending</span>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-sm-6">
+                            <span class="text-muted small d-block">Student Name</span>
+                            <strong>{{ profile.user.get_full_name|default:profile.user.username }}</strong>
+                        </div>
+                        <div class="col-sm-6">
+                            <span class="text-muted small d-block">PRN / Registration No</span>
+                            <span class="font-monospace fs-6"><strong>{{ profile.prn }}</strong></span>
+                        </div>
+                        <div class="col-sm-6">
+                            <span class="text-muted small d-block">Department / Branch</span>
+                            {{ profile.branch.name }} ({{ profile.branch.code }})
+                        </div>
+                        <div class="col-sm-6">
+                            <span class="text-muted small d-block">Academic Year / Class</span>
+                            {{ profile.get_academic_year_display }}
+                        </div>
+                        <div class="col-sm-6">
+                            <span class="text-muted small d-block">College Email</span>
+                            {{ profile.email }}
+                        </div>
+                        <div class="col-sm-6">
+                            <span class="text-muted small d-block">Contact Phone</span>
+                            {{ profile.user.phone|default:'Not Provided' }}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Clearance Status Breakdown -->
+            <div class="row g-3 mb-4">
+                <div class="col-md-4">
+                    <div class="card border-0 shadow-sm h-100 text-center p-3">
+                        <div class="card-body">
+                            <div class="display-6 {% if active_loans == 0 %}text-success{% else %}text-danger{% endif %} mb-1">
+                                {% if active_loans == 0 %}<i class="bi bi-check-circle-fill"></i>{% else %}{{ active_loans }}{% endif %}
+                            </div>
+                            <div class="fw-bold">Active Book Loans</div>
+                            <small class="text-muted">{% if active_loans == 0 %}All books returned{% else %}{{ active_loans }} item{{ active_loans|pluralize }} pending return{% endif %}</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card border-0 shadow-sm h-100 text-center p-3">
+                        <div class="card-body">
+                            <div class="display-6 {% if unpaid_fines == 0 %}text-success{% else %}text-danger{% endif %} mb-1">
+                                {% if unpaid_fines == 0 %}<i class="bi bi-check-circle-fill"></i>{% else %}₹{{ unpaid_fines }}{% endif %}
+                            </div>
+                            <div class="fw-bold">Unpaid Fines</div>
+                            <small class="text-muted">{% if unpaid_fines == 0 %}No outstanding charges{% else %}₹{{ unpaid_fines }} unpaid penalty{% endif %}</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card border-0 shadow-sm h-100 text-center p-3">
+                        <div class="card-body">
+                            <div class="display-6 text-primary mb-1">
+                                {{ returned_loans_count }}
+                            </div>
+                            <div class="fw-bold">Past Borrowings</div>
+                            <small class="text-muted">Reconciled circulation history</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {% if is_clear %}
+            <div class="card border-success border-2 shadow-sm mb-4">
+                <div class="card-body p-4 text-center">
+                    <div class="text-success mb-2 display-5"><i class="bi bi-shield-check"></i></div>
+                    <h4 class="text-success mb-2">No Outstanding Liabilities Found</h4>
+                    <p class="text-muted mb-3 mx-auto" style="max-width: 550px;">
+                        This student is in full compliance with the Central Library rules. An official clearance certificate with authentic QR code verification is ready to download for examination or degree submission.
+                    </p>
+                    <a href="{% if request.user.is_student %}{% url 'library:download_no_dues_certificate_self' %}{% else %}{% url 'library:download_no_dues_certificate' student_pk=profile.pk %}{% endif %}" class="btn btn-success btn-lg shadow-sm">
+                        <i class="bi bi-file-earmark-pdf-fill me-2"></i>Download Official No-Dues Certificate (PDF)
+                    </a>
+                </div>
+            </div>
+            {% else %}
+            <div class="card border-warning border-2 shadow-sm mb-4">
+                <div class="card-body p-4">
+                    <h5 class="text-warning-emphasis mb-3"><i class="bi bi-exclamation-triangle-fill me-2"></i>Action Required to Complete Clearance</h5>
+                    <p class="text-muted">The student cannot be granted No-Dues clearance until the following obligations are resolved:</p>
+
+                    {% if active_loan_items %}
+                    <h6 class="text-dark mt-3">Unreturned Books ({{ active_loan_items|length }}):</h6>
+                    <ul class="list-group list-group-flush mb-3">
+                        {% for loan in active_loan_items %}
+                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                            <div>
+                                <strong>{{ loan.book_copy.book.title }}</strong>
+                                <div class="small text-muted">Accession: {{ loan.book_copy.accession_number }} · Due: {{ loan.due_date }}</div>
+                            </div>
+                            <span class="badge bg-warning text-dark">Must be returned</span>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% endif %}
+
+                    {% if unpaid_fine_items %}
+                    <h6 class="text-dark mt-3">Unpaid Fines ({{ unpaid_fine_items|length }}):</h6>
+                    <ul class="list-group list-group-flush mb-3">
+                        {% for fine in unpaid_fine_items %}
+                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                            <div>
+                                <strong>{{ fine.reason }}</strong> for {{ fine.loan.book_copy.book.title }}
+                                <div class="small text-muted">Created: {{ fine.created_at|date:'Y-m-d' }}</div>
+                            </div>
+                            <span class="badge bg-danger">₹{{ fine.amount }}</span>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% endif %}
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

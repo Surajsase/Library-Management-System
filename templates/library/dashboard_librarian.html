@@ -1,0 +1,245 @@
+{% extends 'base.html' %}
+{% block title %}Librarian Dashboard{% endblock %}
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="mb-1">Librarian dashboard</h2>
+            <p class="text-muted mb-0">Today's circulation and deadlines</p>
+        </div>
+        <div class="d-flex gap-2 flex-wrap">
+            <a href="{% url 'library:issue_book' %}" class="btn btn-primary">Issue Book</a>
+            <a href="{% url 'library:return_book' %}" class="btn btn-outline-primary">Return Book</a>
+            <a href="{% url 'library:renewal_list' %}" class="btn btn-outline-primary">Renew Loan</a>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-3"><div class="card metric-card h-100"><div class="card-body d-flex justify-content-between align-items-center"><div><div class="metric-label">Today's issues</div><h3>{{ todays_issues }}</h3></div><span class="metric-icon"><i class="bi bi-box-arrow-up-right"></i></span></div></div></div>
+        <div class="col-md-3"><div class="card metric-card h-100"><div class="card-body d-flex justify-content-between align-items-center"><div><div class="metric-label">Today's returns</div><h3>{{ todays_returns }}</h3></div><span class="metric-icon"><i class="bi bi-box-arrow-in-down-left"></i></span></div></div></div>
+        <div class="col-md-3"><div class="card metric-card h-100"><div class="card-body d-flex justify-content-between align-items-center"><div><div class="metric-label">Due today</div><h3>{{ due_today_count }}</h3></div><span class="metric-icon"><i class="bi bi-calendar-check"></i></span></div></div></div>
+        <div class="col-md-3"><div class="card metric-card h-100"><div class="card-body d-flex justify-content-between align-items-center"><div><div class="metric-label">Pending reservations</div><h3>{{ pending_reservations.count }}</h3></div><span class="metric-icon"><i class="bi bi-bookmark-check"></i></span></div></div></div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-lg-8">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                    <h5 class="card-title mb-0"><i class="bi bi-activity text-primary me-2"></i>Weekly Desk Activity (Issues vs. Returns)</h5>
+                    <span class="badge bg-light text-dark border">Last 7 Days</span>
+                </div>
+                <div class="card-body">
+                    <div style="position: relative; height: 240px;">
+                        <canvas id="weeklyActivityChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white py-3">
+                    <h5 class="card-title mb-0"><i class="bi bi-pie-chart text-success me-2"></i>Branch Stock Health</h5>
+                </div>
+                <div class="card-body d-flex flex-column justify-content-center">
+                    <div style="position: relative; height: 200px;">
+                        <canvas id="librarianHealthChart"></canvas>
+                    </div>
+                    <div class="mt-2 text-center small text-muted">
+                        Active holdings across your assigned branches
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <h5 class="card-title mb-0">Branch-wise stock summary</h5>
+                <form method="get" class="d-flex gap-2">
+                    <label class="visually-hidden" for="branch-stock-search">Search branches</label>
+                    <input class="form-control form-control-sm" id="branch-stock-search" name="branch_search" value="{{ branch_search }}" placeholder="Search assigned branches">
+                    <button class="btn btn-sm btn-outline-primary" type="submit">Search</button>
+                    {% if branch_search %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'library:dashboard' %}">Clear</a>{% endif %}
+                </form>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0">
+                    <thead>
+                        <tr><th>Branch</th><th>Total active</th><th>Available</th><th>Issued</th><th>Reserved</th><th>Damaged</th><th>Lost</th><th>Withdrawn</th><th>Report</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for branch in branch_stats %}
+                        <tr>
+                            <td>{{ branch.name }} <small class="text-muted">{{ branch.code }}</small></td>
+                            <td>{{ branch.total_copies }}</td><td>{{ branch.available_copies }}</td>
+                            <td>{{ branch.issued_copies }}</td><td>{{ branch.reserved_copies }}</td>
+                            <td>{{ branch.damaged_copies }}</td><td>{{ branch.lost_copies }}</td>
+                            <td>{{ branch.withdrawn_copies }}</td>
+                            <td><a class="btn btn-sm btn-outline-primary" href="{% url 'library:report_branch_inventory' %}?branch={{ branch.pk }}">Details</a></td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="9" class="text-center text-muted">No assigned branches match this search.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <h5 class="card-title mb-3">Due today</h5>
+                    {% if due_today or staff_due_today %}
+                    <ul class="list-group list-group-flush">
+                        {% for loan in due_today %}
+                        <li class="list-group-item">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <strong>{{ loan.book_copy.book.title }}</strong><br>
+                                    <small class="text-muted">{{ loan.book_copy.accession_number }} · {{ loan.student.user.get_full_name }} · {{ loan.student.prn }}</small>
+                                </div>
+                                <span class="badge bg-warning text-dark">Due {{ loan.due_date }}</span>
+                            </div>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% else %}
+                    <p class="text-muted mb-0">No books are due today.</p>
+                    {% endif %}
+                    {% if staff_due_today %}
+                    <h6 class="mt-3">Staff loans due today</h6>
+                    <ul class="list-group list-group-flush">
+                        {% for loan in staff_due_today %}
+                        <li class="list-group-item">
+                            <strong>{{ loan.book_copy.book.title }}</strong><br>
+                            <small class="text-muted">{{ loan.book_copy.accession_number }} · {{ loan.staff_borrower.name }} · {{ loan.staff_borrower.employee_id }}</small>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <h5 class="card-title mb-3">Overdue books</h5>
+                    {% if overdue_books or staff_overdue_books %}
+                    <ul class="list-group list-group-flush">
+                        {% for loan in overdue_books %}
+                        <li class="list-group-item">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <strong>{{ loan.book_copy.book.title }}</strong><br>
+                                    <small class="text-muted">{{ loan.book_copy.accession_number }} · {{ loan.student.user.get_full_name }} · {{ loan.student.prn }}</small>
+                                </div>
+                                <span class="badge bg-danger">{{ loan.overdue_days }} days</span>
+                            </div>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% else %}
+                    <p class="text-muted mb-0">No overdue books.</p>
+                    {% endif %}
+                    {% if staff_overdue_books %}
+                    <h6 class="mt-3">Overdue staff loans</h6>
+                    <ul class="list-group list-group-flush">
+                        {% for loan in staff_overdue_books %}
+                        <li class="list-group-item">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <strong>{{ loan.book_copy.book.title }}</strong><br>
+                                    <small class="text-muted">{{ loan.book_copy.accession_number }} · {{ loan.staff_borrower.name }} · {{ loan.staff_borrower.employee_id }}</small>
+                                </div>
+                                <span class="badge bg-danger">{{ loan.overdue_days }} days</span>
+                            </div>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{{ weekly_chart|json_script:"weekly-chart-data" }}
+{{ health_chart|json_script:"health-chart-data" }}
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    if (typeof Chart === 'undefined') {
+        console.warn('Chart.js not loaded');
+        return;
+    }
+
+    // 1. Weekly Activity Chart (Issues vs Returns)
+    const weeklyData = JSON.parse(document.getElementById('weekly-chart-data')?.textContent || '{}');
+    const weeklyCtx = document.getElementById('weeklyActivityChart');
+    if (weeklyCtx && weeklyData.labels) {
+        new Chart(weeklyCtx, {
+            type: 'bar',
+            data: {
+                labels: weeklyData.labels,
+                datasets: [
+                    {
+                        label: 'Issues',
+                        data: weeklyData.issues,
+                        backgroundColor: '#2563EB',
+                        borderRadius: 6,
+                    },
+                    {
+                        label: 'Returns',
+                        data: weeklyData.returns,
+                        backgroundColor: '#10B981',
+                        borderRadius: 6,
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'top' },
+                    tooltip: { mode: 'index', intersect: false }
+                },
+                scales: {
+                    y: { beginAtZero: true, ticks: { precision: 0 } },
+                    x: { grid: { display: false } }
+                }
+            }
+        });
+    }
+
+    // 2. Librarian Managed Branches Stock Health Doughnut Chart
+    const healthData = JSON.parse(document.getElementById('health-chart-data')?.textContent || '{}');
+    const healthCtx = document.getElementById('librarianHealthChart');
+    if (healthCtx && healthData.labels) {
+        new Chart(healthCtx, {
+            type: 'doughnut',
+            data: {
+                labels: healthData.labels,
+                datasets: [{
+                    data: healthData.data,
+                    backgroundColor: healthData.colors,
+                    borderWidth: 2,
+                    hoverOffset: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } }
+                },
+                cutout: '65%'
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

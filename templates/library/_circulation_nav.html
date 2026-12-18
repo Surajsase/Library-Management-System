@@ -1,0 +1,11 @@
+<nav class="nav nav-pills gap-2 mb-4" aria-label="Circulation actions">
+    <a class="nav-link {% if request.resolver_match.url_name == 'issue_book' %}active{% endif %}" href="{% url 'library:issue_book' %}">
+        <i class="bi bi-box-arrow-up-right me-1"></i>Issue
+    </a>
+    <a class="nav-link {% if request.resolver_match.url_name == 'return_book' %}active{% endif %}" href="{% url 'library:return_book' %}">
+        <i class="bi bi-box-arrow-in-down-left me-1"></i>Return
+    </a>
+    <a class="nav-link {% if request.resolver_match.url_name == 'renewal_list' %}active{% endif %}" href="{% url 'library:renewal_list' %}">
+        <i class="bi bi-arrow-repeat me-1"></i>Renew
+    </a>
+</nav>

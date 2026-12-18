@@ -1,0 +1,237 @@
+{% extends 'base.html' %}
+{% block title %}{{ staff.name }} — Staff Profile{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <!-- Top Breadcrumb & Action Bar -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <a href="{% url 'accounts:staff_list' %}" class="btn btn-outline-secondary btn-sm mb-2">
+                <i class="bi bi-arrow-left me-1"></i> Back to Staff Directory
+            </a>
+            <div class="d-flex align-items-center gap-2">
+                <h2 class="mb-0 fw-bold text-dark">{{ staff.name }}</h2>
+                {% if staff.is_active %}
+                    <span class="badge bg-success-subtle text-success border border-success-subtle">Active</span>
+                {% else %}
+                    <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">Inactive</span>
+                {% endif %}
+            </div>
+            <div class="text-muted small mt-1">
+                Employee ID: <strong class="font-monospace text-dark">{{ staff.employee_id }}</strong> &middot;
+                Department: <strong>{{ staff.branch.name }}</strong>
+                {% if staff.department %}({{ staff.department }}){% endif %}
+            </div>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{% url 'accounts:staff_edit' staff.pk %}" class="btn btn-outline-secondary">
+                <i class="bi bi-pencil me-1"></i> Edit Particulars
+            </a>
+            <form method="post" action="{% url 'accounts:toggle_staff_status' staff.pk %}" class="d-inline">
+                {% csrf_token %}
+                {% if staff.is_active %}
+                <button type="submit" class="btn btn-outline-secondary" onclick="return confirm('Deactivate this staff member?');">
+                    <i class="bi bi-person-x me-1"></i> Deactivate
+                </button>
+                {% else %}
+                <button type="submit" class="btn btn-outline-success">
+                    <i class="bi bi-person-check me-1"></i> Activate
+                </button>
+                {% endif %}
+            </form>
+            {% if active_count == 0 %}
+            <form method="post" action="{% url 'accounts:staff_delete' staff.pk %}" class="d-inline" onsubmit="return confirm('Permanently remove {{ staff.name }} from the faculty directory?');">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-outline-danger" title="Remove faculty member (No active loans)">
+                    <i class="bi bi-trash3 me-1"></i> Remove Faculty
+                </button>
+            </form>
+            {% else %}
+            <button type="button" class="btn btn-outline-secondary" disabled title="Cannot remove: has {{ active_count }} active book loan(s)">
+                <i class="bi bi-lock me-1"></i> Has Loans ({{ active_count }})
+            </button>
+            {% endif %}
+            <a href="{% url 'library:staff_circulation' %}" class="btn btn-primary">
+                <i class="bi bi-arrow-left-right me-1"></i> Issue / Return Desk
+            </a>
+        </div>
+    </div>
+
+    <!-- Overview & Stat Cards -->
+    <div class="row g-4 mb-4">
+        <div class="col-lg-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <h5 class="card-title fw-bold text-dark mb-3">Staff Profile</h5>
+                    <ul class="list-group list-group-flush">
+                        <li class="list-group-item d-flex justify-content-between px-0 py-2">
+                            <span class="text-muted">Full Name</span>
+                            <span class="fw-semibold text-dark">{{ staff.name }}</span>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between px-0 py-2">
+                            <span class="text-muted">Employee ID</span>
+                            <span class="font-monospace fw-bold text-dark">{{ staff.employee_id }}</span>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between px-0 py-2">
+                            <span class="text-muted">Branch</span>
+                            <span class="badge bg-primary-subtle text-primary">{{ staff.branch.name }}</span>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between px-0 py-2">
+                            <span class="text-muted">Sub-department</span>
+                            <span>{{ staff.department|default:'—' }}</span>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between px-0 py-2">
+                            <span class="text-muted">Email</span>
+                            <span>
+                                {% if staff.email %}
+                                <a href="mailto:{{ staff.email }}">{{ staff.email }}</a>
+                                {% else %}—{% endif %}
+                            </span>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between px-0 py-2">
+                            <span class="text-muted">Phone</span>
+                            <span>{{ staff.phone|default:'—' }}</span>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between px-0 py-2">
+                            <span class="text-muted">Registered On</span>
+                            <span class="text-muted">{{ staff.created_at|date:'M j, Y' }}</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-8">
+            <div class="row g-3 mb-4">
+                <div class="col-sm-4">
+                    <div class="card border-0 shadow-sm text-center p-3">
+                        <div class="text-muted small text-uppercase fw-semibold mb-1">Books on Loan</div>
+                        <h2 class="mb-0 fw-bold {% if active_count > 0 %}text-primary{% else %}text-muted{% endif %}">
+                            {{ active_count }}
+                        </h2>
+                        <div class="small text-muted">Currently in possession</div>
+                    </div>
+                </div>
+                <div class="col-sm-4">
+                    <div class="card border-0 shadow-sm text-center p-3">
+                        <div class="text-muted small text-uppercase fw-semibold mb-1">Overdue Books</div>
+                        <h2 class="mb-0 fw-bold {% if overdue_count > 0 %}text-danger{% else %}text-success{% endif %}">
+                            {{ overdue_count }}
+                        </h2>
+                        <div class="small text-muted">Past scheduled due date</div>
+                    </div>
+                </div>
+                <div class="col-sm-4">
+                    <div class="card border-0 shadow-sm text-center p-3">
+                        <div class="text-muted small text-uppercase fw-semibold mb-1">Lifetime Borrowed</div>
+                        <h2 class="mb-0 fw-bold text-dark">{{ past_count|add:active_count }}</h2>
+                        <div class="small text-muted">Total issues to date</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Active Loans Section -->
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0 fw-bold text-dark">
+                        <i class="bi bi-book-half text-primary me-2"></i>Currently Borrowed Books
+                    </h5>
+                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle">
+                        {{ active_count }} Active
+                    </span>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="ps-3">Accession No</th>
+                                    <th>Book Title</th>
+                                    <th>Copy Branch</th>
+                                    <th>Issue Date</th>
+                                    <th>Due Date</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for loan in active_loans %}
+                                <tr>
+                                    <td class="ps-3 font-monospace fw-bold">{{ loan.book_copy.accession_number }}</td>
+                                    <td>
+                                        <a href="{% url 'library:book_detail' loan.book_copy.book.pk %}" class="fw-semibold text-decoration-none">
+                                            {{ loan.book_copy.book.title }}
+                                        </a>
+                                    </td>
+                                    <td>{{ loan.book_copy.branch.name|default:'Central' }}</td>
+                                    <td>{{ loan.issue_date|date:'M j, Y' }}</td>
+                                    <td>
+                                        <span class="{% if loan.is_overdue %}text-danger fw-bold{% endif %}">
+                                            {{ loan.due_date|date:'M j, Y' }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        {% if loan.is_overdue %}
+                                            <span class="badge bg-danger">Overdue by {{ loan.overdue_days }}d</span>
+                                        {% else %}
+                                            <span class="badge bg-success">On Loan</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="6" class="text-center text-muted py-4">
+                                        No books currently on loan to this staff member.
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Past Borrowing History -->
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white py-3">
+                    <h5 class="mb-0 fw-bold text-dark">
+                        <i class="bi bi-clock-history text-secondary me-2"></i>Borrowing History (Returned Books)
+                    </h5>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="ps-3">Accession No</th>
+                                    <th>Book Title</th>
+                                    <th>Issue Date</th>
+                                    <th>Return Date</th>
+                                    <th>Processed By</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for loan in past_loans %}
+                                <tr>
+                                    <td class="ps-3 font-monospace">{{ loan.book_copy.accession_number }}</td>
+                                    <td>{{ loan.book_copy.book.title }}</td>
+                                    <td>{{ loan.issue_date|date:'M j, Y' }}</td>
+                                    <td>{{ loan.return_date|date:'M j, Y' }}</td>
+                                    <td>{{ loan.returned_to.username|default:'Desk' }}</td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="5" class="text-center text-muted py-4">
+                                        No returned books recorded yet.
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

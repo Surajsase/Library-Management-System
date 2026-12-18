@@ -1,0 +1,173 @@
+{% extends 'base.html' %}
+{% block title %}Student Dashboard{% endblock %}
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <h2 class="mb-1">Welcome, {{ profile.user.get_full_name|default:profile.user.username }}</h2>
+            <p class="text-muted mb-0">Your current library status</p>
+        </div>
+        <a href="{% url 'accounts:my_library_card' %}" class="btn btn-outline-primary">
+            <i class="bi bi-qr-code me-1"></i>My Digital Library Card
+        </a>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-3"><div class="card metric-card h-100"><div class="card-body d-flex justify-content-between align-items-center"><div><div class="metric-label">Active loans</div><h3>{{ active_loans|length }}</h3></div><span class="metric-icon"><i class="bi bi-book-half"></i></span></div></div></div>
+        <div class="col-md-3"><div class="card metric-card h-100"><div class="card-body d-flex justify-content-between align-items-center"><div><div class="metric-label">Due soon</div><h3>{{ due_soon|length }}</h3></div><span class="metric-icon"><i class="bi bi-calendar-event"></i></span></div></div></div>
+        <div class="col-md-3"><div class="card metric-card h-100"><div class="card-body d-flex justify-content-between align-items-center"><div><div class="metric-label">Overdue</div><h3>{{ overdue_loans|length }}</h3></div><span class="metric-icon"><i class="bi bi-clock-history"></i></span></div></div></div>
+        <div class="col-md-3"><div class="card metric-card h-100"><div class="card-body d-flex justify-content-between align-items-center"><div><div class="metric-label">Fine balance</div><h3>₹{{ fine_total }}</h3></div><span class="metric-icon"><i class="bi bi-currency-rupee"></i></span></div></div></div>
+    </div>
+
+    {% if notifications %}
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
+                <h5 class="card-title mb-0"><i class="bi bi-bell me-2"></i>Library notifications</h5>
+                <a href="{% url 'library:student_notifications' %}" class="btn btn-sm btn-outline-primary">View all</a>
+            </div>
+            <div class="d-grid gap-2">
+                {% for notification in notifications|slice:':3' %}
+                <div class="alert alert-{{ notification.level }} py-2 mb-0">
+                    <strong>{{ notification.title }}:</strong> {{ notification.book_title }} — {{ notification.message }}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- National & Academic E-Book Portals -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div>
+                    <h5 class="card-title mb-1"><i class="bi bi-laptop text-primary me-2"></i>E-Book Portals & Digital Learning Resources</h5>
+                    <p class="text-muted small mb-0">Free access to certified national video lectures, digital libraries, and peer-reviewed academic textbooks.</p>
+                </div>
+                <a href="{% url 'library:ebook_portals' %}" class="btn btn-sm btn-primary">
+                    <i class="bi bi-grid-fill me-1"></i>View All {{ total_ebook_portals }} Portals
+                </a>
+            </div>
+            <div class="row g-3">
+                {% for portal in ebook_portals %}
+                <div class="col-md-6 col-xl-3">
+                    <div class="card h-100 border-0 bg-light p-3 d-flex flex-column justify-content-between">
+                        <div>
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <span class="badge" style="background-color: {{ portal.color }};">{{ portal.badge }}</span>
+                                <i class="bi {{ portal.icon }} fs-4" style="color: {{ portal.color }};"></i>
+                            </div>
+                            <h6 class="fw-bold mb-1" style="font-size: 0.95rem;">{{ portal.title }}</h6>
+                            <p class="text-muted small mb-2" style="font-size: 0.8rem; line-height: 1.3;">{{ portal.description|truncatewords:14 }}</p>
+                        </div>
+                        <div class="pt-2 border-top">
+                            <a href="{{ portal.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary w-100">
+                                Launch Portal <i class="bi bi-box-arrow-up-right ms-1"></i>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <h5 class="card-title mb-3">Currently borrowed</h5>
+                    {% if active_loans %}
+                    <ul class="list-group list-group-flush">
+                        {% for loan in active_loans %}
+                        <li class="list-group-item">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <strong>{{ loan.book_copy.book.title }}</strong><br>
+                                    <small class="text-muted">Accession: {{ loan.book_copy.accession_number }} · Due {{ loan.due_date }}</small>
+                                </div>
+                                {% if loan.is_overdue %}
+                                <span class="badge bg-danger">Overdue</span>
+                                {% else %}
+                                <span class="badge bg-success">On time</span>
+                                {% endif %}
+                            </div>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% else %}
+                    <p class="text-muted mb-0">No books currently borrowed.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <h5 class="card-title mb-3">Reservations</h5>
+                    {% if reservations %}
+                    <ul class="list-group list-group-flush">
+                        {% for reservation in reservations %}
+                        <li class="list-group-item">
+                            <div class="d-flex justify-content-between">
+                                <div><strong>{{ reservation.book.title }}</strong></div>
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="badge bg-info text-dark">{{ reservation.get_status_display }}</span>
+                                    <form method="post" action="{% url 'library:cancel_reservation' reservation.pk %}">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">Cancel</button>
+                                    </form>
+                                </div>
+                            </div>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% else %}
+                    <p class="text-muted mb-0">No reservations.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm mt-4">
+        <div class="card-body">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div>
+                    <h5 class="card-title mb-1">Recommended for you</h5>
+                    <p class="text-muted small mb-0">Suggestions based on your department and borrowing history.</p>
+                </div>
+                <a href="{% url 'library:book_list' %}" class="btn btn-sm btn-outline-primary">Browse all books</a>
+            </div>
+            <div class="row g-3">
+                {% for recommendation in recommendations %}
+                <div class="col-md-6 col-xl-4">
+                    <div class="card h-100 bg-light border-0">
+                        <div class="card-body d-flex flex-column">
+                            <h6 class="mb-1">{{ recommendation.book.title }}</h6>
+                            <div class="small text-muted mb-2">{{ recommendation.book.author }}</div>
+                            {% if recommendation.book.student_branch_guides %}
+                            {% with guide=recommendation.book.student_branch_guides.0 %}
+                            <p class="small mb-1"><strong>What it covers:</strong> {{ guide.summary|truncatewords:20 }}</p>
+                            <p class="small mb-2"><strong>Useful for you:</strong> {{ guide.branch_usefulness|truncatewords:20 }}</p>
+                            {% endwith %}
+                            {% endif %}
+                            <p class="small mb-3">{{ recommendation.reason }}</p>
+                            <div class="mt-auto d-flex justify-content-between align-items-center gap-2">
+                                <span class="badge {% if recommendation.book.recommendation_available %}bg-success{% else %}bg-secondary{% endif %}">
+                                    {{ recommendation.book.recommendation_available }} available
+                                </span>
+                                <a href="{% url 'library:book_detail' recommendation.book.pk %}" class="btn btn-sm btn-outline-primary">View book</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% empty %}
+                <div class="col-12"><p class="text-muted mb-0">No recommendations yet. Browse the catalogue and borrow a book to get personalized suggestions.</p></div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,84 @@
+{% extends 'base.html' %}
+{% block title %}Bulk Book Import{% endblock %}
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <h2 class="mb-1">Bulk book import</h2>
+            <p class="text-muted mb-0">Upload one row for each physical copy. Existing titles are matched to prevent duplicate book records.</p>
+        </div>
+        <a href="{% url 'library:bulk_book_import_template' %}" class="btn btn-outline-primary">
+            <i class="bi bi-download me-1"></i>Download CSV template
+        </a>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body">
+            <h5 class="card-title">Upload catalogue rows</h5>
+            <p class="small text-muted">
+                Required columns: <code>title</code>, <code>author</code>, <code>accession_number</code>, and <code>branch_code</code>.
+                Optional columns: ISBN, publisher, edition, publication year, category, shelf number, location, and purchase cost.
+                Use an assigned branch code. Maximum 1,000 copies and 5 MB per file.
+            </p>
+            <form method="post" enctype="multipart/form-data" class="row g-3 align-items-end">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="preview">
+                <div class="col-lg-8">
+                    <label class="form-label" for="{{ form.file.id_for_label }}">CSV or Excel (.xlsx) file</label>
+                    {{ form.file }}
+                    {% if form.file.errors %}<div class="text-danger small">{{ form.file.errors|join:', ' }}</div>{% endif %}
+                    <div class="form-text">{{ form.file.help_text }}</div>
+                </div>
+                <div class="col-lg-4"><button type="submit" class="btn btn-primary w-100">Validate and preview</button></div>
+            </form>
+        </div>
+    </div>
+
+    {% if preview %}
+    <div class="card border-0 shadow-sm">
+        <div class="card-body">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div>
+                    <h5 class="card-title mb-1">Import preview</h5>
+                    <p class="text-muted small mb-0">{{ preview.rows|length }} valid copy row(s); {{ preview.errors|length }} row(s) need correction.</p>
+                </div>
+                {% if preview.rows %}
+                <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="confirm">
+                    <input type="hidden" name="token" value="{{ preview.token }}">
+                    <button class="btn btn-success" type="submit">Import {{ preview.rows|length }} valid copies</button>
+                </form>
+                {% endif %}
+            </div>
+            {% if preview.errors %}
+            <div class="alert alert-warning">
+                <strong>Rows with errors will be skipped:</strong>
+                <ul class="mb-0 mt-2">
+                    {% for error in preview.errors %}
+                    <li>Row {{ error.row }}: {{ error.messages|join:' ' }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+            {% if preview.rows %}
+            <div class="table-responsive">
+                <table class="table table-sm table-striped align-middle">
+                    <thead><tr><th>Row</th><th>Title</th><th>Author</th><th>Accession</th><th>Branch</th><th>ISBN</th></tr></thead>
+                    <tbody>
+                        {% for row in preview.rows %}
+                        <tr>
+                            <td>{{ row.row }}</td><td>{{ row.title }}</td><td>{{ row.author }}</td>
+                            <td>{{ row.accession_number }}</td><td>{{ row.branch_name }} ({{ row.branch_code }})</td>
+                            <td>{{ row.isbn|default:'-' }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

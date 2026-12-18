@@ -1,0 +1,184 @@
+{% extends 'base.html' %}
+{% block title %}Staff Circulation{% endblock %}
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="mb-4">
+        <h2 class="mb-1">Staff circulation</h2>
+        <p class="text-muted mb-0">Manage college employee borrowers, issues, returns, renewals, and due dates.</p>
+    </div>
+
+    <ul class="nav nav-tabs mb-4" id="staff-circulation-tabs" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link {% if active_tab == 'circulation' %}active{% endif %}"
+                    id="staff-circulation-tab" data-bs-toggle="tab"
+                    data-bs-target="#staff-circulation-pane" type="button" role="tab"
+                    aria-controls="staff-circulation-pane"
+                    aria-selected="{% if active_tab == 'circulation' %}true{% else %}false{% endif %}">
+                Circulation
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link {% if active_tab == 'register' %}active{% endif %}"
+                    id="staff-register-tab" data-bs-toggle="tab"
+                    data-bs-target="#staff-register-pane" type="button" role="tab"
+                    aria-controls="staff-register-pane"
+                    aria-selected="{% if active_tab == 'register' %}true{% else %}false{% endif %}">
+                Register staff borrower
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content" id="staff-circulation-tab-content">
+        <div class="tab-pane fade {% if active_tab == 'circulation' %}show active{% endif %}"
+             id="staff-circulation-pane" role="tabpanel"
+             aria-labelledby="staff-circulation-tab" tabindex="0">
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-body">
+                    <h5 class="card-title">Issue a copy to staff</h5>
+                    <form method="post" class="row g-3">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="issue">
+                        <div class="col-md-5">
+                            <label class="form-label" for="staff-employee">Staff borrower</label>
+                            <select class="form-select" id="staff-employee" name="employee_id" required>
+                                <option value="">Select a staff borrower</option>
+                                {% for borrower in borrower_options %}
+                                <option value="{{ borrower.employee_id }}">{{ borrower.name }} — {{ borrower.employee_id }} ({{ borrower.branch.code }})</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label" for="staff-accession">Accession number</label>
+                            <input class="form-control" id="staff-accession" name="accession_number" maxlength="50" required>
+                        </div>
+                        <div class="col-md-2 d-flex align-items-end">
+                            <button class="btn btn-success w-100" type="submit">Issue book</button>
+                        </div>
+                    </form>
+                    <hr>
+                    <h6>Return a staff loan</h6>
+                    <form method="post" class="row g-2 align-items-end">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="return">
+                        <div class="col-md-8">
+                            <label class="form-label" for="return-accession">Accession number</label>
+                            <input class="form-control" id="return-accession" name="accession_number" maxlength="50" required>
+                        </div>
+                        <div class="col-md-4"><button class="btn btn-outline-primary w-100" type="submit">Return book</button></div>
+                    </form>
+                </div>
+            </div>
+
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                        <h5 class="card-title mb-0">Active staff loans and due dates</h5>
+                        <form method="get" class="d-flex gap-2">
+                            <input type="hidden" name="tab" value="circulation">
+                            <label class="visually-hidden" for="staff-loan-search">Search staff loans</label>
+                            <input class="form-control" id="staff-loan-search" name="q" value="{{ q }}" placeholder="Employee, title, or accession">
+                            <button class="btn btn-outline-primary" type="submit">Search</button>
+                            {% if q %}<a class="btn btn-outline-secondary" href="{% url 'library:staff_circulation' %}?tab=circulation">Clear</a>{% endif %}
+                        </form>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle">
+                            <thead>
+                                <tr><th>Staff borrower</th><th>Employee ID</th><th>Department</th><th>Book</th><th>Accession</th><th>Due date</th><th>Renewals</th><th>Actions</th></tr>
+                            </thead>
+                            <tbody>
+                                {% for loan in loans %}
+                                <tr>
+                                    <td>{{ loan.staff_borrower.name }}</td>
+                                    <td>{{ loan.staff_borrower.employee_id }}</td>
+                                    <td>{{ loan.staff_borrower.department|default:'-' }}</td>
+                                    <td>{{ loan.book_copy.book.title }}</td>
+                                    <td>{{ loan.book_copy.accession_number }}</td>
+                                    <td>
+                                        {% if loan.is_overdue %}
+                                        <span class="badge bg-danger">{{ loan.due_date }} · {{ loan.overdue_days }} days overdue</span>
+                                        {% else %}
+                                        {{ loan.due_date }}
+                                        {% endif %}
+                                    </td>
+                                    <td>{{ loan.renewal_count }} / {{ max_renewals }}</td>
+                                    <td>
+                                        <div class="d-flex gap-2">
+                                            <form method="post">
+                                                {% csrf_token %}
+                                                <input type="hidden" name="action" value="renew">
+                                                <input type="hidden" name="loan_id" value="{{ loan.pk }}">
+                                                <button class="btn btn-sm btn-outline-primary" type="submit" {% if loan.renewal_count >= max_renewals %}disabled{% endif %}>Renew</button>
+                                            </form>
+                                            <form method="post">
+                                                {% csrf_token %}
+                                                <input type="hidden" name="action" value="return">
+                                                <input type="hidden" name="accession_number" value="{{ loan.book_copy.accession_number }}">
+                                                <button class="btn btn-sm btn-outline-success" type="submit">Return</button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr><td colspan="8" class="text-center text-muted py-4">No active staff loans match this search.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="tab-pane fade {% if active_tab == 'register' %}show active{% endif %}"
+             id="staff-register-pane" role="tabpanel"
+             aria-labelledby="staff-register-tab" tabindex="0">
+            <div class="row g-4">
+                <div class="col-xl-5">
+                    <div class="card border-0 shadow-sm h-100">
+                        <div class="card-body">
+                            <h5 class="card-title">Register staff borrower</h5>
+                            <form method="post">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="add_borrower">
+                                {% for field in borrower_form %}
+                                <div class="mb-3">
+                                    <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                                    {{ field }}
+                                    {% if field.errors %}<div class="text-danger small">{{ field.errors|join:', ' }}</div>{% endif %}
+                                </div>
+                                {% endfor %}
+                                <button class="btn btn-primary" type="submit">Add staff borrower</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-xl-7">
+                    <div class="card border-0 shadow-sm h-100">
+                        <div class="card-body">
+                            <h5 class="card-title">Staff borrower directory</h5>
+                            <div class="table-responsive">
+                                <table class="table table-sm align-middle mb-0">
+                                    <thead><tr><th>Name</th><th>Employee ID</th><th>Email</th><th>Phone</th><th>Department</th><th>Branch</th></tr></thead>
+                                    <tbody>
+                                        {% for borrower in borrowers %}
+                                        <tr>
+                                            <td>{{ borrower.name }}</td><td>{{ borrower.employee_id }}</td>
+                                            <td>{{ borrower.email|default:'-' }}</td>
+                                            <td>{{ borrower.phone|default:'-' }}</td>
+                                            <td>{{ borrower.department|default:'-' }}</td>
+                                            <td>{{ borrower.branch.name }}</td>
+                                        </tr>
+                                        {% empty %}
+                                        <tr><td colspan="6" class="text-center text-muted">No staff borrowers match this search.</td></tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

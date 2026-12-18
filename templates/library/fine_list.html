@@ -1,0 +1,51 @@
+{% extends 'base.html' %}
+{% block title %}Fines{% endblock %}
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <h2 class="mb-1">Fine management</h2>
+            <p class="text-muted mb-0">Record the receipt number when collecting each fine.</p>
+        </div>
+        <a href="{% url 'library:report_fines' %}" class="btn btn-outline-primary">
+            <i class="bi bi-receipt me-1"></i>Collection report
+        </a>
+    </div>
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="card metric-card h-100"><div class="card-body">
+                <div class="metric-label">Total fines collected</div>
+                <h3 class="mb-0">₹{{ total_collected }}</h3>
+            </div></div>
+        </div>
+    </div>
+    <div class="card border-0 shadow-sm">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0 align-middle">
+                    <thead><tr><th>Student</th><th>Book</th><th>Reason</th><th>Amount</th><th>Receipt number</th><th>Action</th></tr></thead>
+                    <tbody>
+                        {% for fine in fines %}
+                        <tr>
+                            <td>{{ fine.loan.student.user.get_full_name|default:fine.loan.student.user.username }}</td>
+                            <td>{{ fine.loan.book_copy.book.title }}</td>
+                            <td>{{ fine.reason }}</td>
+                            <td>₹{{ fine.amount }}</td>
+                            <td>
+                                <form method="post" action="{% url 'library:collect_fine' fine.pk %}" class="d-flex gap-2">
+                                    {% csrf_token %}
+                                    <input type="text" name="receipt_number" class="form-control form-control-sm" maxlength="50" placeholder="Enter receipt number" aria-label="Receipt number for {{ fine.loan.student.prn }}" required>
+                                    <button type="submit" class="btn btn-sm btn-primary text-nowrap">Collect ₹{{ fine.amount }}</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="6" class="text-center text-muted py-4">No unpaid fines.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

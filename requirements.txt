@@ -1,0 +1,8 @@
+Django>=5.2,<5.3
+mysqlclient>=2.2
+python-dotenv>=1.0
+qrcode[pil]>=8.0
+Pillow>=10.0
+reportlab>=4.0
+django-crispy-forms>=2.7
+crispy-bootstrap5>=2026.9

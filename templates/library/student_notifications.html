@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+{% block title %}Notifications{% endblock %}
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <h2 class="mb-1">Notifications</h2>
+            <p class="text-muted mb-0">Current alerts for due dates, overdue books, and reservations ready for pickup.</p>
+        </div>
+        <a href="{% url 'library:renewal_list' %}" class="btn btn-outline-primary">My loans & reservations</a>
+    </div>
+    <div class="d-grid gap-3">
+        {% for notification in notifications %}
+        <div class="alert alert-{{ notification.level }} mb-0" role="status">
+            <div class="d-flex justify-content-between align-items-start gap-3">
+                <div>
+                    <strong>{{ notification.title }}: {{ notification.book_title }}</strong>
+                    <div>{{ notification.message }}</div>
+                    {% if notification.accession_number %}<small>Accession: {{ notification.accession_number }}</small>{% endif %}
+                </div>
+                {% if notification.kind == 'reservation' %}
+                <a href="{% url 'library:book_list' %}" class="btn btn-sm btn-outline-dark text-nowrap">View catalogue</a>
+                {% endif %}
+            </div>
+        </div>
+        {% empty %}
+        <div class="card border-0 shadow-sm"><div class="card-body text-center py-5">
+            <i class="bi bi-bell-slash fs-2 text-muted"></i>
+            <p class="mb-0 mt-2 text-muted">You have no current library alerts.</p>
+        </div></div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

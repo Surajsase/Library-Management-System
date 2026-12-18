@@ -1,0 +1,163 @@
+{% extends 'base.html' %}
+{% block title %}Predictive Demand Planning{% endblock %}
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+        <div>
+            <h2 class="mb-1">Predictive Demand Planning</h2>
+            <p class="text-muted mb-0">An explainable, branch-level estimate to support collection decisions.</p>
+        </div>
+        {% if branches %}
+        <form method="get" class="d-flex align-items-end gap-2">
+            <div>
+                <label class="form-label mb-1" for="demand-branch">Branch</label>
+                <select class="form-select" id="demand-branch" name="branch" onchange="this.form.submit()">
+                    {% for branch in branches %}
+                    <option value="{{ branch.pk }}" {% if selected_branch.pk == branch.pk %}selected{% endif %}>
+                        {{ branch.name }} ({{ branch.code }})
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <noscript><button class="btn btn-primary" type="submit">View</button></noscript>
+        </form>
+        {% endif %}
+    </div>
+
+    {% if not has_branch_access %}
+    <div class="alert alert-warning">
+        No branches are assigned to your account. Ask an administrator to assign branch access before viewing demand forecasts.
+    </div>
+    {% elif selected_branch %}
+    <div class="alert alert-info">
+        <strong>How this estimate works:</strong>
+        it uses issues recorded in the {{ forecast_data.history_weeks }} completed weeks from
+        {{ forecast_data.history_start|date:'M j, Y' }} to {{ forecast_data.history_end|date:'M j, Y' }}.
+        The average weekly issue rate is projected over the next {{ forecast_data.forecast_weeks }} weeks.
+        Estimated concurrent demand is that weekly rate multiplied by the configured
+        {{ forecast_data.loan_period_days }}-day loan period. It is compared with usable copies and copies in transit.
+        The current partial week is excluded.
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-xl-3"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="text-muted small">Titles assessed</div><div class="fs-3 fw-semibold">{{ summary.titles }}</div></div></div></div>
+        <div class="col-6 col-xl-3"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="text-muted small">Potential shortage</div><div class="fs-3 fw-semibold text-danger">{{ summary.shortages }}</div></div></div></div>
+        <div class="col-6 col-xl-3"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="text-muted small">Potential surplus</div><div class="fs-3 fw-semibold text-primary">{{ summary.surpluses }}</div></div></div></div>
+        <div class="col-6 col-xl-3"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="text-muted small">Limited history</div><div class="fs-3 fw-semibold text-warning">{{ summary.low_confidence }}</div></div></div></div>
+    </div>
+
+    <section class="card border-0 shadow-sm mb-4">
+        <div class="card-body">
+            <h5 class="card-title">What-if stock scenario</h5>
+            <p class="text-muted small">Compare a hypothetical copy transfer or purchase at this branch. This simulation does not create a transfer, purchase, or inventory change.</p>
+            <form method="get" class="row g-2 align-items-end">
+                <input type="hidden" name="branch" value="{{ selected_branch.pk }}">
+                <div class="col-md-6">
+                    <label class="form-label" for="scenario-book">Title</label>
+                    <select class="form-select" id="scenario-book" name="scenario_book" required>
+                        <option value="">Choose a title</option>
+                        {% for item in forecasts %}
+                        <option value="{{ item.book.pk }}" {% if scenario_book_id == item.book.pk|stringformat:'s' %}selected{% endif %}>
+                            {{ item.book.title }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="scenario-copy-change">Copy change</label>
+                    <input class="form-control" id="scenario-copy-change" name="copy_change" type="number" min="-20" max="20" step="1" value="{{ scenario_copy_change }}" placeholder="e.g. 2 or -1" required>
+                    <div class="form-text">Positive adds supply; negative removes it.</div>
+                </div>
+                <div class="col-md-3"><button type="submit" class="btn btn-primary">Compare scenario</button></div>
+            </form>
+            {% if scenario_error %}<div class="alert alert-warning mt-3 mb-0">{{ scenario_error }}</div>{% endif %}
+            {% if scenario_result %}
+            <div class="alert alert-secondary mt-3 mb-0">
+                <strong>{{ scenario_result.book.title }}:</strong>
+                modeled concurrent demand {{ scenario_result.concurrent_demand }} copies;
+                current usable supply {{ scenario_result.current_supply }};
+                after {% if scenario_result.copy_change > 0 %}+{% endif %}{{ scenario_result.copy_change }} copies,
+                modeled supply would be {{ scenario_result.scenario_supply }}.
+                {{ scenario_result.message }}
+                {% if scenario_result.confidence == 'low' %}<div class="small mt-1">Low-confidence history; do not treat this comparison as a reliable stock recommendation.</div>{% endif %}
+            </div>
+            {% endif %}
+        </div>
+    </section>
+
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white"><h5 class="mb-0">{{ selected_branch.name }} forecast</h5></div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Title</th>
+                        <th>Issues<br><small class="text-muted">12 weeks</small></th>
+                        <th>Active weeks</th>
+                        <th>Next 4 weeks<br><small class="text-muted">estimated issues</small></th>
+                        <th>Concurrent<br><small class="text-muted">demand estimate</small></th>
+                        <th>Usable stock<br><small class="text-muted">available / issued / incoming</small></th>
+                        <th>Active waitlist*</th>
+                        <th>Confidence</th>
+                        <th>Staff review suggestion</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in forecasts %}
+                    <tr>
+                        <td><a href="{% url 'library:book_detail' item.book.pk %}">{{ item.book.title }}</a><div class="small text-muted">{{ item.book.author }}</div></td>
+                        <td>{{ item.issue_count }}</td>
+                        <td>{{ item.active_weeks }} / {{ forecast_data.history_weeks }}</td>
+                        <td>{{ item.projected_issues }}</td>
+                        <td>{{ item.concurrent_demand }}</td>
+                        <td>{{ item.usable_stock }} ({{ item.available }} / {{ item.issued }} / {{ item.incoming }})</td>
+                        <td>{{ item.active_reservations }}</td>
+                        <td>
+                            {% if item.confidence == 'high' %}
+                            <span class="badge bg-success">{{ item.confidence_label }}</span>
+                            {% elif item.confidence == 'moderate' %}
+                            <span class="badge bg-primary">{{ item.confidence_label }}</span>
+                            {% else %}
+                            <span class="badge bg-secondary">{{ item.confidence_label }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if item.risk == 'shortage' %}
+                            <span class="badge bg-danger mb-1">Shortage signal</span><br>
+                            {% elif item.risk == 'surplus' %}
+                            <span class="badge bg-info text-dark mb-1">Possible surplus</span><br>
+                            {% elif item.risk == 'insufficient' %}
+                            <span class="badge bg-secondary mb-1">More history needed</span><br>
+                            {% else %}
+                            <span class="badge bg-success mb-1">Monitor</span><br>
+                            {% endif %}
+                            <span class="small">{{ item.action }}</span>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="9" class="text-center text-muted py-4">No active catalog titles with stock at this branch to assess.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <section class="card border-0 shadow-sm">
+        <div class="card-body">
+            <h5 class="card-title">Confidence and interpretation</h5>
+            <ul class="mb-3">
+                <li><strong>Higher:</strong> at least 8 of the 12 weeks had issues and there were at least 12 issues in total.</li>
+                <li><strong>Moderate:</strong> at least 4 active weeks and 4 issues; all other titles are marked low confidence and get no stock-action recommendation.</li>
+                <li>Waitlist counts are title-level library-wide signals because reservations are not assigned to a branch; they are shown separately and are not added to branch demand.</li>
+                <li>There is not enough history here to model seasonal exam or semester patterns. This is a recent-rate baseline, not a guarantee or automatic purchase/transfer decision.</li>
+                <li>Historical loans are associated with the copy's current branch. Past copy transfers can therefore affect how older activity is attributed between branches.</li>
+            </ul>
+            <div class="d-flex flex-wrap gap-2">
+                <a class="btn btn-sm btn-outline-primary" href="{% url 'library:report_branch_inventory' %}?branch={{ selected_branch.pk }}">Review branch stock</a>
+                <a class="btn btn-sm btn-outline-secondary" href="{% url 'library:operations_center' %}">Review transfer workflow</a>
+            </div>
+        </div>
+    </section>
+    {% endif %}
+</div>
+{% endblock %}

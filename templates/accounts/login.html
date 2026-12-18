@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+
+{% block title %}Login{% endblock %}
+
+{% block content_noauth %}
+<div class="container py-5 content-noauth">
+    <div class="row justify-content-center align-items-center min-vh-100">
+        <div class="col-md-5">
+            <div class="card shadow-sm border-0">
+                <div class="card-body p-4 p-md-5">
+                    <div class="text-center mb-4">
+                        <div class="rounded-circle bg-primary text-white d-inline-flex align-items-center justify-content-center mb-3" style="width: 64px; height: 64px; font-size: 1.7rem;">
+                            <i class="bi bi-book-half"></i>
+                        </div>
+                        <h2 class="fw-bold mb-1">Welcome back</h2>
+                        <p class="text-muted small mb-1">Government College of Engineering, Kolhapur Library</p>
+                        <p class="text-muted mb-0">Sign in to continue</p>
+                    </div>
+
+                    {% if form.errors %}
+                        <div class="alert alert-danger" role="alert">
+                            {% for field in form %}
+                                {% for error in field.errors %}
+                                    <div>{{ error }}</div>
+                                {% endfor %}
+                            {% endfor %}
+                            {% for error in form.non_field_errors %}
+                                <div>{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+
+                    <form method="post" novalidate>
+                        {% csrf_token %}
+                        <div class="mb-3">
+                            <label for="id_username" class="form-label">Username / Student PRN</label>
+                            {{ form.username }}
+                        </div>
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <label for="id_password" class="form-label mb-0">Password</label>
+                                <a href="{% url 'accounts:password_reset_request' %}" class="small text-decoration-none text-primary fw-semibold">
+                                    <i class="bi bi-key me-1"></i>Forgot Password?
+                                </a>
+                            </div>
+                            {{ form.password }}
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100">Login</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

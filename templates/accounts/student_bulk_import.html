@@ -1,0 +1,223 @@
+{% extends 'base.html' %}
+{% block title %}Bulk Student Registration{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <!-- Header -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-1">
+                    <li class="breadcrumb-item"><a href="{% url 'accounts:student_list' %}">Students</a></li>
+                    <li class="breadcrumb-item active" aria-current="page">Bulk Registration</li>
+                </ol>
+            </nav>
+            <h2 class="mb-1">Bulk Student Registration</h2>
+            <p class="text-muted mb-0">Enrol students in bulk for a specific branch and academic year from CSV or Excel (.xlsx).</p>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="{% url 'accounts:bulk_student_import_template' %}" class="btn btn-outline-primary">
+                <i class="bi bi-download me-1"></i>Download CSV Template
+            </a>
+            <a href="{% url 'accounts:student_list' %}" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left me-1"></i>Back to Students
+            </a>
+        </div>
+    </div>
+
+    <!-- Upload Card -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-transparent border-0 pt-3 pb-0">
+            <h5 class="card-title mb-0"><i class="bi bi-cloud-arrow-up me-2 text-primary"></i>Upload Student Batch</h5>
+        </div>
+        <div class="card-body">
+            <div class="alert alert-info py-2 mb-3">
+                <div class="d-flex align-items-start gap-2">
+                    <i class="bi bi-info-circle fs-5 mt-1"></i>
+                    <div>
+                        <strong>Instructions & File Specifications:</strong>
+                        <ul class="mb-0 mt-1 small">
+                            <li><strong>Branch & Academic Year:</strong> Select the target branch and academic year below. All students in this upload will be enrolled into that branch and year.</li>
+                            <li><strong>File Headers:</strong> <code>prn</code>, <code>first_name</code>, <code>last_name</code>, <code>email</code>, <code>phone</code>, <code>password</code>.</li>
+                            <li><strong>Required fields:</strong> <code>prn</code>, <code>first_name</code>, and <code>email</code>.</li>
+                            <li><strong>Credentials & Welcome Email:</strong> Each student will automatically receive a welcome email with their <strong>PRN as login username</strong> and a <strong>unique temporary password</strong> to log in and access their Digital Library Card.</li>
+                            <li><strong>Limits:</strong> Up to 1,000 students and maximum 5 MB per file (.csv or .xlsx).</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <form method="post" enctype="multipart/form-data" class="row g-3">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="preview">
+
+                <div class="col-md-6">
+                    <label class="form-label fw-bold" for="{{ form.branch.id_for_label }}">
+                        Branch <span class="text-danger">*</span>
+                    </label>
+                    {{ form.branch }}
+                    {% if form.branch.errors %}
+                        <div class="text-danger small mt-1">{{ form.branch.errors|join:', ' }}</div>
+                    {% endif %}
+                    <div class="form-text small">{{ form.branch.help_text }}</div>
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label fw-bold" for="{{ form.academic_year.id_for_label }}">
+                        Academic Year <span class="text-danger">*</span>
+                    </label>
+                    {{ form.academic_year }}
+                    {% if form.academic_year.errors %}
+                        <div class="text-danger small mt-1">{{ form.academic_year.errors|join:', ' }}</div>
+                    {% endif %}
+                    <div class="form-text small">{{ form.academic_year.help_text }}</div>
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label fw-bold" for="{{ form.default_password.id_for_label }}">
+                        Default Temporary Password
+                    </label>
+                    {{ form.default_password }}
+                    {% if form.default_password.errors %}
+                        <div class="text-danger small mt-1">{{ form.default_password.errors|join:', ' }}</div>
+                    {% endif %}
+                    <div class="form-text small">{{ form.default_password.help_text }}</div>
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label fw-bold" for="{{ form.file.id_for_label }}">
+                        Spreadsheet File (.csv or .xlsx) <span class="text-danger">*</span>
+                    </label>
+                    {{ form.file }}
+                    {% if form.file.errors %}
+                        <div class="text-danger small mt-1">{{ form.file.errors|join:', ' }}</div>
+                    {% endif %}
+                    <div class="form-text small">{{ form.file.help_text }}</div>
+                </div>
+
+                <div class="col-12 mt-4 text-end">
+                    <button type="submit" class="btn btn-primary px-4">
+                        <i class="bi bi-search me-1"></i>Validate and Preview Batch
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Preview Section -->
+    {% if preview %}
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white border-bottom py-3">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div>
+                    <h5 class="card-title mb-1">
+                        <i class="bi bi-ui-checks me-2 text-success"></i>Import Preview & Verification
+                    </h5>
+                    <div class="text-muted small">
+                        Target Branch: <strong class="text-dark">{{ preview.branch_name }} ({{ preview.branch_code }})</strong> |
+                        Academic Year: <strong class="text-dark">{{ preview.academic_year_display }}</strong> |
+                        Total Processed: <span class="badge bg-secondary">{{ preview.total_count }}</span> |
+                        Valid: <span class="badge bg-success">{{ preview.rows|length }}</span> |
+                        Errors: <span class="badge {% if preview.errors %}bg-danger{% else %}bg-secondary{% endif %}">{{ preview.errors|length }}</span>
+                    </div>
+                </div>
+                <div class="d-flex gap-2">
+                    <form method="post" class="d-inline">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="clear">
+                        <button type="submit" class="btn btn-outline-secondary btn-sm">
+                            <i class="bi bi-x-circle me-1"></i>Cancel Preview
+                        </button>
+                    </form>
+                    {% if preview.rows %}
+                    <form method="post" class="d-inline">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="confirm">
+                        <input type="hidden" name="token" value="{{ preview.token }}">
+                        <button class="btn btn-success" type="submit">
+                            <i class="bi bi-check2-circle me-1"></i>Confirm & Import {{ preview.rows|length }} Students
+                        </button>
+                    </form>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div class="card-body">
+            <!-- Errors breakdown -->
+            {% if preview.errors %}
+            <div class="alert alert-warning mb-4">
+                <div class="d-flex align-items-center gap-2 mb-2">
+                    <i class="bi bi-exclamation-triangle-fill text-warning fs-5"></i>
+                    <strong>{{ preview.errors|length }} row(s) contain validation errors and will be skipped:</strong>
+                </div>
+                <div class="table-responsive" style="max-height: 240px; overflow-y: auto;">
+                    <table class="table table-sm table-bordered bg-white mb-0 small">
+                        <thead class="table-light">
+                            <tr>
+                                <th style="width: 80px;">Row #</th>
+                                <th style="width: 160px;">PRN / Identifier</th>
+                                <th>Issues Found</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for error in preview.errors %}
+                            <tr>
+                                <td><span class="badge bg-danger">Row {{ error.row }}</span></td>
+                                <td><code>{{ error.prn }}</code></td>
+                                <td class="text-danger">{{ error.messages|join:' ' }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Valid rows table -->
+            {% if preview.rows %}
+            <h6 class="fw-bold mb-3">
+                <i class="bi bi-check-circle text-success me-1"></i>
+                Ready to Import ({{ preview.rows|length }} Student{{ preview.rows|length|pluralize }}):
+            </h6>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>#</th>
+                            <th>PRN</th>
+                            <th>First Name</th>
+                            <th>Last Name</th>
+                            <th>Email</th>
+                            <th>Phone</th>
+                            <th>Branch</th>
+                            <th>Academic Year</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in preview.rows %}
+                        <tr>
+                            <td class="text-muted">{{ row.row }}</td>
+                            <td><span class="badge bg-light text-dark border font-monospace">{{ row.prn }}</span></td>
+                            <td class="fw-semibold">{{ row.first_name }}</td>
+                            <td>{{ row.last_name|default:'-' }}</td>
+                            <td>{{ row.email }}</td>
+                            <td>{{ row.phone|default:'-' }}</td>
+                            <td><span class="badge bg-primary-subtle text-primary border border-primary-subtle">{{ preview.branch_code }}</span></td>
+                            <td><span class="badge bg-info-subtle text-info border border-info-subtle">{{ preview.academic_year_display }}</span></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="text-center py-4 text-muted">
+                <i class="bi bi-emoji-frown fs-1 d-block mb-2"></i>
+                <p class="mb-0">No valid student rows found in the uploaded spreadsheet. Please fix the errors listed above and re-upload.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

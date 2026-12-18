@@ -1,0 +1,303 @@
+{% extends 'base.html' %}
+{% block title %}Digital Library Card — {{ profile.prn }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <!-- Top Actions / Breadcrumbs (Hidden on print) -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 d-print-none">
+        <div>
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-1">
+                    {% if is_staff %}
+                    <li class="breadcrumb-item"><a href="{% url 'accounts:student_list' %}">Students</a></li>
+                    <li class="breadcrumb-item"><a href="{% url 'accounts:student_detail' profile.pk %}">{{ profile.prn }}</a></li>
+                    {% else %}
+                    <li class="breadcrumb-item"><a href="{% url 'library:dashboard' %}">Dashboard</a></li>
+                    {% endif %}
+                    <li class="breadcrumb-item active" aria-current="page">Digital Library Card</li>
+                </ol>
+            </nav>
+            <h2 class="mb-0">Digital Student Library Card</h2>
+        </div>
+        <div class="d-flex gap-2">
+            <button onclick="window.print()" class="btn btn-primary">
+                <i class="bi bi-printer me-1"></i>Print / Save as PDF
+            </button>
+            {% if is_staff %}
+            <a href="{% url 'accounts:student_detail' profile.pk %}" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left me-1"></i>Back to Student
+            </a>
+            {% else %}
+            <a href="{% url 'library:dashboard' %}" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left me-1"></i>Back to Dashboard
+            </a>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Instruction Notice (Hidden on print) -->
+    <div class="alert alert-info py-2 mb-4 d-print-none">
+        <i class="bi bi-info-circle me-2"></i>
+        <strong>How to use this card:</strong> Students can present this card on their smartphone screen or as a printed badge at the library counter. The librarian can scan the QR code to instantly pull up the account and issue/return books without manual typing.
+    </div>
+
+    <!-- Card Wrapper -->
+    <div class="d-flex justify-content-center">
+        <div class="library-card-container">
+            <!-- Front of Card -->
+            <div class="card library-card shadow border-0 mb-4">
+                <!-- Header -->
+                <div class="library-card-header text-white text-center py-2 px-3">
+                    <div class="d-flex align-items-center justify-content-center gap-2">
+                        <i class="bi bi-book-half fs-3"></i>
+                        <div>
+                            <div class="college-title">GOVERNMENT COLLEGE OF ENGINEERING, KOLHAPUR</div>
+                            <div class="college-subtitle">CENTRAL & DEPARTMENTAL LIBRARY</div>
+                        </div>
+                    </div>
+                    <div class="card-ribbon mt-1">
+                        <span>STUDENT LIBRARY IDENTITY CARD</span>
+                    </div>
+                </div>
+
+                <!-- Body -->
+                <div class="card-body p-3">
+                    <div class="row g-2 align-items-center">
+                        <!-- Left: Avatar / Badge -->
+                        <div class="col-auto text-center pe-2">
+                            <div class="student-avatar-box mb-2">
+                                <span class="avatar-initials">{{ profile.user.first_name|slice:':1' }}{{ profile.user.last_name|slice:':1' }}</span>
+                            </div>
+                            <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1 small d-block">
+                                <i class="bi bi-patch-check-fill me-1"></i>ACTIVE
+                            </span>
+                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle mt-1 px-2 py-1 small d-block">
+                                {{ profile.get_academic_year_display }}
+                            </span>
+                        </div>
+
+                        <!-- Center: Details -->
+                        <div class="col">
+                            <h5 class="student-name mb-1 text-dark fw-bold">
+                                {{ profile.user.get_full_name|default:profile.user.username }}
+                            </h5>
+                            <div class="prn-box mb-2">
+                                <span class="prn-label text-muted small">PRN:</span>
+                                <span class="prn-value font-monospace fw-bold text-primary">{{ profile.prn }}</span>
+                            </div>
+                            <div class="student-meta-list small">
+                                <div class="text-secondary">
+                                    <strong class="text-dark">Branch:</strong> {{ profile.branch.name }} ({{ profile.branch.code }})
+                                </div>
+                                <div class="text-secondary text-truncate" style="max-width: 250px;">
+                                    <strong class="text-dark">Email:</strong> {{ profile.email }}
+                                </div>
+                                {% if profile.user.phone %}
+                                <div class="text-secondary">
+                                    <strong class="text-dark">Phone:</strong> {{ profile.user.phone }}
+                                </div>
+                                {% endif %}
+                                <div class="text-secondary">
+                                    <strong class="text-dark">Max Allowance:</strong> 3 Books
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Right: QR Code -->
+                        <div class="col-auto text-center ps-2 border-start">
+                            <div class="qr-code-frame bg-white p-1 rounded shadow-sm border">
+                                <img src="data:image/png;base64,{{ qr_base64 }}" alt="Student QR Code" class="img-fluid qr-img" style="width: 110px; height: 110px;">
+                            </div>
+                            <div class="qr-caption mt-1 text-muted" style="font-size: 10px;">
+                                Scan to Issue/Return
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Footer -->
+                <div class="library-card-footer bg-light px-3 py-2 border-top d-flex justify-content-between align-items-center">
+                    <div class="footer-rules" style="font-size: 9px; line-height: 1.2;">
+                        <span class="text-muted">Non-transferable. Must be presented at circulation desk.</span>
+                    </div>
+                    <div class="footer-sign text-end" style="font-size: 9px;">
+                        <span class="fw-bold text-dark">Authorized Signatory</span>
+                        <div class="text-muted" style="font-size: 8px;">GCOE Kolhapur Library</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+/* Card Container Styling */
+.library-card-container {
+    max-width: 580px;
+    width: 100%;
+}
+
+.library-card {
+    border-radius: 12px;
+    overflow: hidden;
+    background: #ffffff;
+    border: 1px solid #d0d7de !important;
+}
+
+.library-card-header {
+    background: linear-gradient(135deg, #0d2b45 0%, #1a365d 100%);
+    border-bottom: 2px solid #b78628;
+}
+
+.college-title {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    line-height: 1.2;
+}
+
+.college-subtitle {
+    font-size: 10px;
+    color: #e2e8f0;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+}
+
+.card-ribbon {
+    background: rgba(183, 134, 40, 0.25);
+    border: 1px solid rgba(183, 134, 40, 0.6);
+    border-radius: 20px;
+    display: inline-block;
+    padding: 2px 14px;
+}
+
+.card-ribbon span {
+    font-size: 10px;
+    font-weight: 600;
+    color: #fef08a;
+    letter-spacing: 1px;
+}
+
+.student-avatar-box {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #1e3a8a, #3b82f6);
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+    font-weight: 700;
+    border: 3px solid #ffffff;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+    margin: 0 auto;
+}
+
+.student-name {
+    font-size: 17px;
+    color: #0f172a;
+}
+
+.prn-box {
+    background: #f1f5f9;
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    border: 1px solid #e2e8f0;
+}
+
+.prn-value {
+    font-size: 14px;
+    letter-spacing: 0.5px;
+}
+
+.student-meta-list div {
+    margin-bottom: 2px;
+}
+
+.qr-code-frame {
+    display: inline-block;
+}
+
+/* Print CSS */
+@media print {
+    /* Hide navigation, sidebar, headers, and UI chrome */
+    #sidebar, .sidebar, .top-navbar, .navbar, .breadcrumb, .d-print-none, .btn, .alert {
+        display: none !important;
+    }
+
+    /* Reset layout wrappers so content is visible */
+    html, body {
+        background: #ffffff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        height: auto !important;
+        overflow: visible !important;
+    }
+
+    #wrapper, #page-content-wrapper, .main-content {
+        display: block !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 100% !important;
+        min-height: auto !important;
+        border: none !important;
+        background: transparent !important;
+    }
+
+    .container-fluid {
+        padding: 0 !important;
+        margin: 0 !important;
+        width: 100% !important;
+    }
+
+    .library-card-container {
+        display: block !important;
+        margin: 20mm auto !important;
+        max-width: 110mm !important;
+        page-break-inside: avoid !important;
+    }
+
+    .library-card {
+        display: block !important;
+        width: 105mm !important;
+        margin: 0 auto !important;
+        box-shadow: none !important;
+        border: 2px solid #0d2b45 !important;
+        page-break-inside: avoid !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+
+    .library-card-header {
+        background: #0d2b45 !important;
+        color: #ffffff !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+
+    .card-ribbon {
+        background: #b78628 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+
+    .card-ribbon span {
+        color: #ffffff !important;
+    }
+
+    .student-avatar-box {
+        background: #1e3a8a !important;
+        color: #ffffff !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+
+    .qr-img {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+}
+</style>
+{% endblock %}

@@ -1,0 +1,130 @@
+{% extends 'base.html' %}
+{% block title %}Branch Availability{% endblock %}
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h2 class="mb-1">Branch availability</h2>
+            <p class="text-muted mb-0">Physical-copy status totals by branch, with a searchable detailed register</p>
+        </div>
+        <a href="{% url 'library:report_branch_inventory' %}?{% if selected_branch %}branch={{ selected_branch|urlencode }}&{% endif %}{% if selected_status %}status={{ selected_status|urlencode }}&{% endif %}export=csv" class="btn btn-primary">
+            <i class="bi bi-download me-1"></i>Export CSV
+        </a>
+    </div>
+
+    <div class="row g-3 mb-4">
+        {% for branch in branch_summaries %}
+        <div class="col-sm-6 col-xl-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start mb-3">
+                        <div>
+                            <h5 class="mb-1">{{ branch.name }}</h5>
+                            {% if branch.code %}<small class="text-muted">{{ branch.code }}</small>{% endif %}
+                        </div>
+                        <span class="metric-icon"><i class="bi bi-building"></i></span>
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-4"><div class="small text-muted">Total active</div><strong>{{ branch.total_copies }}</strong></div>
+                        <div class="col-4"><div class="small text-muted">Available</div><strong class="text-success">{{ branch.available_copies }}</strong></div>
+                        <div class="col-4"><div class="small text-muted">Issued</div><strong class="text-primary">{{ branch.issued_copies }}</strong></div>
+                        <div class="col-4"><div class="small text-muted">Reserved</div><strong>{{ branch.reserved_copies }}</strong></div>
+                        <div class="col-4"><div class="small text-muted">Damaged</div><strong>{{ branch.damaged_copies }}</strong></div>
+                        <div class="col-4"><div class="small text-muted">Lost</div><strong>{{ branch.lost_copies }}</strong></div>
+                        <div class="col-4"><div class="small text-muted">Withdrawn</div><strong>{{ branch.withdrawn_copies }}</strong></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <div class="col-12"><div class="alert alert-light border mb-0">No branches or book copies have been imported yet.</div></div>
+        {% endfor %}
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-body">
+            <form method="get" class="row g-2 align-items-end">
+                <div class="col-md-4">
+                    <label class="form-label" for="branch-filter">Branch</label>
+                    <select class="form-select" id="branch-filter" name="branch">
+                        <option value="">All branches</option>
+                        {% for branch in branches %}
+                        <option value="{{ branch.pk }}" {% if selected_branch == branch.pk|stringformat:'s' %}selected{% endif %}>{{ branch.name }}</option>
+                        {% endfor %}
+                        {% if can_view_unassigned %}<option value="unassigned" {% if selected_branch == 'unassigned' %}selected{% endif %}>Unassigned legacy copies</option>{% endif %}
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" for="status-filter">Copy status</label>
+                    <select class="form-select" id="status-filter" name="status">
+                        <option value="">All statuses</option>
+                        <option value="available" {% if selected_status == 'available' %}selected{% endif %}>Available</option>
+                        <option value="issued" {% if selected_status == 'issued' %}selected{% endif %}>Issued</option>
+                        <option value="reserved" {% if selected_status == 'reserved' %}selected{% endif %}>Reserved</option>
+                        <option value="damaged" {% if selected_status == 'damaged' %}selected{% endif %}>Damaged</option>
+                        <option value="lost" {% if selected_status == 'lost' %}selected{% endif %}>Lost</option>
+                        <option value="withdrawn" {% if selected_status == 'withdrawn' %}selected{% endif %}>Withdrawn</option>
+                        <option value="maintenance" {% if selected_status == 'maintenance' %}selected{% endif %}>Under maintenance</option>
+                        <option value="transfer_pending" {% if selected_status == 'transfer_pending' %}selected{% endif %}>Transfer pending</option>
+                        <option value="in_transit" {% if selected_status == 'in_transit' %}selected{% endif %}>In transit</option>
+                    </select>
+                </div>
+                <div class="col-md-2"><button type="submit" class="btn btn-primary w-100">Apply filters</button></div>
+                <div class="col-md-2"><a href="{% url 'library:report_branch_inventory' %}" class="btn btn-outline-secondary w-100">Clear</a></div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0 align-middle">
+                    <thead>
+                        <tr><th>Branch</th><th>Accession</th><th>Title</th><th>Author</th><th>Purchase cost</th><th>Status</th><th>Borrower</th><th>Due date</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for copy in copies %}
+                        {% with loan=copy.active_loans.0 staff_loan=copy.active_staff_loans.0 %}
+                        <tr>
+                            <td>{{ copy.branch.name|default:'Unassigned' }}</td>
+                            <td>{{ copy.accession_number }}</td>
+                            <td><a href="{% url 'library:book_detail' copy.book_id %}">{{ copy.book.title }}</a></td>
+                            <td>{{ copy.book.author }}</td>
+                            <td>{% if copy.purchase_cost is not None %}₹{{ copy.purchase_cost }}{% else %}—{% endif %}</td>
+                            <td><span class="badge {% if copy.status == 'available' %}bg-success{% elif copy.status == 'issued' %}bg-primary{% else %}bg-secondary{% endif %}">{{ copy.get_status_display }}</span></td>
+                            <td>{% if loan %}{{ loan.student.prn }}{% elif staff_loan %}{{ staff_loan.staff_borrower.employee_id }} (staff){% else %}—{% endif %}</td>
+                            <td>{% if loan %}{{ loan.due_date }}{% elif staff_loan %}{{ staff_loan.due_date }}{% else %}—{% endif %}</td>
+                        </tr>
+                        {% endwith %}
+                        {% empty %}
+                        <tr><td colspan="8" class="text-center text-muted py-4">No copies match these filters.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    {% if copies.paginator.count %}
+    <div class="d-flex justify-content-between align-items-center mt-3">
+        <small class="text-muted">
+            Showing {{ copies.start_index }}–{{ copies.end_index }} of {{ copies.paginator.count }} copies
+        </small>
+        <nav aria-label="Branch inventory pages">
+            <ul class="pagination pagination-sm mb-0">
+                {% if copies.has_previous %}
+                <li class="page-item"><a class="page-link" href="?branch={{ selected_branch|urlencode }}&status={{ selected_status|urlencode }}&page={{ copies.previous_page_number }}">Previous</a></li>
+                {% else %}
+                <li class="page-item disabled"><span class="page-link">Previous</span></li>
+                {% endif %}
+                <li class="page-item disabled"><span class="page-link">{{ copies.number }} / {{ copies.paginator.num_pages }}</span></li>
+                {% if copies.has_next %}
+                <li class="page-item"><a class="page-link" href="?branch={{ selected_branch|urlencode }}&status={{ selected_status|urlencode }}&page={{ copies.next_page_number }}">Next</a></li>
+                {% else %}
+                <li class="page-item disabled"><span class="page-link">Next</span></li>
+                {% endif %}
+            </ul>
+        </nav>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

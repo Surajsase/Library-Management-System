@@ -1,0 +1,194 @@
+{% extends 'base.html' %}
+{% block title %}Issue Book{% endblock %}
+{% block content %}
+<div class="container-fluid py-4">
+    {% include 'library/_circulation_nav.html' %}
+    <div class="mb-4">
+        <h2 class="mb-1">Issue a book</h2>
+        <p class="text-muted mb-0">Find the student by PRN and an available copy by title, author, ISBN, or accession number. The standard loan period is 30 days.</p>
+    </div>
+    {% if form.errors %}<div class="alert alert-danger">Please check the issue details and try again.</div>{% endif %}
+
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body">
+            <form method="get" class="row g-3 align-items-end">
+                <div class="col-lg-5">
+                    <label class="form-label fw-semibold" for="student-prn">
+                        <i class="bi bi-person-badge me-1 text-primary"></i>Student PRN
+                    </label>
+                    <div class="input-group">
+                        <input class="form-control font-monospace" id="student-prn" name="student_prn" value="{{ student_prn }}" placeholder="Scan card or enter PRN">
+                        <button class="btn btn-outline-primary" type="button" data-barcode-scan data-target="student-prn" data-target-name="Student PRN (Library Card)" title="Scan Student Library Card QR Code">
+                            <i class="bi bi-qr-code-scan me-1"></i>Scan Card
+                        </button>
+                    </div>
+                    <div class="form-text small">Scan student QR code or type PRN (e.g. 2023BTECS00042)</div>
+                </div>
+
+                <div class="col-lg-5">
+                    <label class="form-label fw-semibold" for="book-query">
+                        <i class="bi bi-book me-1 text-primary"></i>Book Search / Copy
+                    </label>
+                    <div class="input-group">
+                        <input class="form-control" id="book-query" name="q" value="{{ q }}" placeholder="Title, author, ISBN, or accession" data-scan-submit="true">
+                        <button class="btn btn-outline-primary" type="button" data-barcode-scan data-target="book-query" data-target-name="Book Accession / Barcode" title="Scan Book Barcode or Spine Label">
+                            <i class="bi bi-upc-scan me-1"></i>Scan Book
+                        </button>
+                    </div>
+                    <div class="form-text small">Scan copy barcode on book spine or search by title/author</div>
+                </div>
+
+                <div class="col-lg-2">
+                    <button class="btn btn-primary w-100" type="submit">
+                        <i class="bi bi-search me-1"></i>Search
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    {% if student_prn and student %}
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-body">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+                    <div>
+                        <div class="text-muted small">Student already registered</div>
+                        <h5 class="mb-1">{{ student.user.get_full_name|default:student.user.username }}</h5>
+                        <div class="text-muted">PRN: {{ student.prn }} · {{ student.branch.name }} · {{ student.get_academic_year_display }}</div>
+                    </div>
+                    {% if student.user.is_active %}<span class="badge bg-success-subtle text-success">Active account</span>{% else %}<span class="badge bg-danger">Account inactive</span>{% endif %}
+                </div>
+                <div class="row g-3 mt-2">
+                    <div class="col-md-6"><span class="text-muted small d-block">Student email</span>{{ student.email }}</div>
+                    <div class="col-md-6"><span class="text-muted small d-block">Phone</span>{{ student.user.phone|default:'Not provided' }}</div>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+
+    {% if q or student_prn %}
+    {% if student %}
+        {% if not student.user.is_active %}
+        <div class="alert alert-danger">This student account is inactive and cannot borrow books.</div>
+        {% endif %}
+    {% elif student_prn %}
+    <div class="alert alert-info">
+        No student is registered with PRN <strong>{{ student_prn }}</strong>. Enter the details below to create the account when issuing a book. The PRN will be the student's login username; give the temporary password to them directly and ask them to change it after signing in.
+    </div>
+    {% else %}
+    <div class="alert alert-info d-flex align-items-center">
+        <i class="bi bi-info-circle me-2 fs-5"></i>
+        <div>Review the matching copies below. To complete the issue, enter the <strong>Student PRN</strong> in the box above.</div>
+    </div>
+    {% endif %}
+
+    <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="student_prn" value="{{ student_prn }}">
+        <input type="hidden" name="q" value="{{ q }}">
+        {% if not student and student_prn and new_student_form %}
+        {% if new_student_form.non_field_errors %}
+        <div class="alert alert-danger" role="alert">{{ new_student_form.non_field_errors }}</div>
+        {% endif %}
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white py-3">
+                <h5 class="mb-1">New student details</h5>
+                <p class="text-muted small mb-0">The PRN becomes the student login username. Keep the temporary password private and give it directly to the student.</p>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    {% for field in new_student_form %}
+                    <div class="col-md-6">
+                        <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                        {{ field }}
+                        {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+                        {% if field.errors %}<div class="text-danger small mt-1">{{ field.errors|join:', ' }}</div>{% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if not q and student and student.user.is_active or not q and not student and student_prn and new_student_form %}
+        <div class="alert alert-secondary">Student status checked. Search for a book above to see available copies and issue one.</div>
+        {% endif %}
+
+        {% if q %}
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">Copies matching “{{ q }}”</h5>
+                <span class="badge bg-light text-dark border">{{ copies|length }} copy{{ copies|length|pluralize:'ies' }} found</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead><tr><th>Book</th><th>Author</th><th>Accession / ISBN</th><th>Branch</th><th>Status</th><th class="text-end">Action</th></tr></thead>
+                    <tbody>
+                        {% for copy in copies %}
+                        <tr>
+                            <td><strong>{{ copy.book.title }}</strong></td>
+                            <td>{{ copy.book.author }}</td>
+                            <td>
+                                <span class="badge bg-light text-dark border font-monospace">{{ copy.accession_number }}</span>
+                                {% if copy.book.isbn %}<div class="small text-muted">ISBN {{ copy.book.isbn }}</div>{% endif %}
+                            </td>
+                            <td>{{ copy.branch.name|default:'Unassigned' }}</td>
+                            <td>
+                                {% if copy.status == 'available' %}
+                                    <span class="badge bg-success-subtle text-success">Available</span>
+                                {% elif copy.status == 'issued' %}
+                                    <span class="badge bg-warning-subtle text-warning-emphasis">Currently Issued</span>
+                                    {% if copy.active_loan_list %}
+                                        <div class="small text-muted">To student: {{ copy.active_loan_list.0.student.prn }} (Due: {{ copy.active_loan_list.0.due_date }})</div>
+                                    {% elif copy.active_staff_loan_list %}
+                                        <div class="small text-muted">To staff: {{ copy.active_staff_loan_list.0.staff_borrower.employee_id }} (Due: {{ copy.active_staff_loan_list.0.due_date }})</div>
+                                    {% endif %}
+                                {% elif copy.status == 'reserved' %}
+                                    <span class="badge bg-info-subtle text-info">Reserved</span>
+                                {% else %}
+                                    <span class="badge bg-secondary">{{ copy.get_status_display }}</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end">
+                                {% if copy.status == 'available' %}
+                                    {% if student and student.user.is_active or not student and student_prn %}
+                                        <button class="btn btn-sm btn-primary text-nowrap" name="accession_number" value="{{ copy.accession_number }}" type="submit">
+                                            <i class="bi bi-check2-circle me-1"></i>Issue copy
+                                        </button>
+                                    {% else %}
+                                        <button class="btn btn-sm btn-outline-primary text-nowrap" type="button" onclick="document.getElementById('student-prn').focus(); document.getElementById('student-prn').scrollIntoView({behavior: 'smooth'});">
+                                            <i class="bi bi-person-plus me-1"></i>Enter PRN to issue
+                                        </button>
+                                    {% endif %}
+                                {% else %}
+                                    <button class="btn btn-sm btn-outline-secondary text-nowrap" type="button" disabled>
+                                        {{ copy.get_status_display }}
+                                    </button>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="6" class="text-center text-muted py-4">No copies match your search in your authorized branches.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        {% if other_branch_copies %}
+        <div class="alert alert-warning border mb-4">
+            <h6 class="alert-heading mb-1"><i class="bi bi-exclamation-triangle-fill me-1"></i> Copies in other college branches</h6>
+            <p class="small mb-1">The following copies match “{{ q }}” but belong to branches you do not manage directly. Request an Inter-Branch Transfer from the Operations Center if required:</p>
+            <ul class="small mb-0">
+                {% for ob in other_branch_copies %}
+                <li><strong>{{ ob.accession_number }}</strong> — {{ ob.book.title }} (Branch: {{ ob.branch.name|default:'Unassigned' }}, Status: {{ ob.get_status_display }})</li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+        {% endif %}
+    </form>
+    {% endif %}
+</div>
+{% include 'library/_barcode_scanner.html' %}
+{% endblock %}

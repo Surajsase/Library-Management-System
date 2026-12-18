@@ -1,0 +1,432 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Spine & Barcode Sticker Sheet — Library{% endblock %}
+
+{% block content %}
+<style>
+/* Screen & Interactive Styling */
+.sheet-toolbar {
+    position: sticky;
+    top: 15px;
+    z-index: 1000;
+    backdrop-filter: blur(8px);
+    background: rgba(255, 255, 255, 0.96);
+}
+
+.a4-page-preview {
+    background: #ffffff;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 12mm 8mm;
+    margin: 0 auto 30px auto;
+    max-width: 210mm;
+    min-height: 297mm;
+}
+
+.label-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 3.5mm;
+}
+
+.label-card {
+    border: 1px dashed #cbd5e1;
+    border-radius: 6px;
+    padding: 7px 8px;
+    height: 33.5mm;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background: #ffffff;
+    page-break-inside: avoid;
+    break-inside: avoid;
+    overflow: hidden;
+}
+
+.label-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid #e2e8f0;
+    padding-bottom: 2px;
+    margin-bottom: 3px;
+}
+
+.label-inst {
+    font-size: 7pt;
+    font-weight: 800;
+    color: #1e3a8a;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+}
+
+.label-branch {
+    font-size: 6.5pt;
+    font-weight: 700;
+    background: #f1f5f9;
+    color: #475569;
+    padding: 1px 4px;
+    border-radius: 3px;
+}
+
+.label-title {
+    font-size: 7.5pt;
+    font-weight: 700;
+    color: #0f172a;
+    line-height: 1.15;
+    margin-bottom: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.label-body {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 1;
+}
+
+.label-qr-wrap {
+    width: 38px;
+    height: 38px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #f1f5f9;
+    border-radius: 4px;
+    padding: 1px;
+    background: #fff;
+}
+
+.label-qr-wrap img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.label-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+.label-acc-number {
+    font-size: 9pt;
+    font-weight: 900;
+    color: #0f172a;
+    letter-spacing: 0.5px;
+    line-height: 1.1;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.label-call-number {
+    font-size: 6.5pt;
+    color: #475569;
+    line-height: 1.1;
+    margin-top: 1px;
+}
+
+/* Simulated linear barcode bars */
+.barcode-visual {
+    height: 12px;
+    margin-top: 3px;
+    display: flex;
+    align-items: flex-end;
+    gap: 1.5px;
+}
+
+.barcode-visual span {
+    background-color: #0f172a;
+    height: 100%;
+    display: inline-block;
+}
+
+.label-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 5.5pt;
+    color: #94a3b8;
+    margin-top: 2px;
+    border-top: 1px dotted #f1f5f9;
+    padding-top: 2px;
+}
+
+/* Print Overrides */
+@media print {
+    @page {
+        size: A4 portrait;
+        margin: 10mm 7mm 10mm 7mm;
+    }
+    
+    html, body {
+        background: #ffffff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+        color: #000000 !important;
+    }
+
+    nav, header, footer, .sidebar, .sheet-toolbar, .breadcrumb, .no-print {
+        display: none !important;
+    }
+
+    .main-content, .container, .container-fluid {
+        margin: 0 !important;
+        padding: 0 !important;
+        max-width: 100% !important;
+        width: 100% !important;
+    }
+
+    .a4-page-preview {
+        box-shadow: none !important;
+        border: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        max-width: 100% !important;
+        width: 100% !important;
+    }
+
+    .label-card {
+        border: 0.5pt dashed #cbd5e1 !important;
+        background: #ffffff !important;
+        box-shadow: none !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+}
+</style>
+
+<div class="container-fluid py-3">
+    <!-- Non-printing Control Toolbar -->
+    <div class="card border-0 shadow-sm sheet-toolbar mb-4 no-print">
+        <div class="card-body py-2 px-3">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <div class="d-flex align-items-center gap-2">
+                    {% if target_book %}
+                        <a href="{% url 'library:book_detail' target_book.pk %}" class="btn btn-outline-secondary btn-sm">
+                            <i class="bi bi-arrow-left me-1"></i> Back to Book
+                        </a>
+                    {% else %}
+                        <a href="{% url 'library:inventory_management' %}" class="btn btn-outline-secondary btn-sm">
+                            <i class="bi bi-arrow-left me-1"></i> Back to Inventory
+                        </a>
+                    {% endif %}
+                    <div>
+                        <h5 class="mb-0 fs-6 fw-bold text-dark">
+                            <i class="bi bi-printer me-1 text-primary"></i>
+                            Spine & Barcode Sticker Sheet
+                        </h5>
+                        <div class="small text-muted">
+                            {% if target_book %}
+                                <strong>{{ target_book.title }}</strong> &middot;
+                            {% endif %}
+                            Standard A4 Sticker Format (3 &times; 8 = 24 labels/sheet)
+                        </div>
+                    </div>
+                </div>
+
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <!-- Showing Range Badge -->
+                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1">
+                        Showing {{ page_obj.start_index }}–{{ page_obj.end_index }} of {{ total_matching }} copies (Page {{ page_obj.number }}/{{ page_obj.paginator.num_pages }})
+                    </span>
+
+                    <!-- Page Navigation Buttons -->
+                    <div class="btn-group btn-group-sm">
+                        {% if page_obj.has_previous %}
+                            <a href="?{% if target_book %}book_pk={{ target_book.pk }}&{% endif %}{% if copy_ids_param %}copy_ids={{ copy_ids_param }}&{% endif %}{% if search_q %}q={{ search_q }}&{% endif %}{% if selected_branch %}branch={{ selected_branch }}&{% endif %}{% if from_acc %}from_acc={{ from_acc }}&{% endif %}{% if to_acc %}to_acc={{ to_acc }}&{% endif %}per_page={{ per_page }}&page={{ page_obj.previous_page_number }}" class="btn btn-outline-secondary">
+                                <i class="bi bi-chevron-left"></i> Prev
+                            </a>
+                        {% else %}
+                            <button class="btn btn-outline-secondary" disabled><i class="bi bi-chevron-left"></i> Prev</button>
+                        {% endif %}
+
+                        {% if page_obj.has_next %}
+                            <a href="?{% if target_book %}book_pk={{ target_book.pk }}&{% endif %}{% if copy_ids_param %}copy_ids={{ copy_ids_param }}&{% endif %}{% if search_q %}q={{ search_q }}&{% endif %}{% if selected_branch %}branch={{ selected_branch }}&{% endif %}{% if from_acc %}from_acc={{ from_acc }}&{% endif %}{% if to_acc %}to_acc={{ to_acc }}&{% endif %}per_page={{ per_page }}&page={{ page_obj.next_page_number }}" class="btn btn-outline-secondary">
+                                Next <i class="bi bi-chevron-right"></i>
+                            </a>
+                        {% else %}
+                            <button class="btn btn-outline-secondary" disabled>Next <i class="bi bi-chevron-right"></i></button>
+                        {% endif %}
+                    </div>
+
+                    <!-- Print & PDF Buttons -->
+                    <button type="button" onclick="window.print()" class="btn btn-primary btn-sm">
+                        <i class="bi bi-printer-fill me-1"></i> Print This Batch (Ctrl+P)
+                    </button>
+                    <a href="?{% if target_book %}book_pk={{ target_book.pk }}&{% endif %}{% if copy_ids_param %}copy_ids={{ copy_ids_param }}&{% endif %}{% if search_q %}q={{ search_q }}&{% endif %}{% if selected_branch %}branch={{ selected_branch }}&{% endif %}{% if from_acc %}from_acc={{ from_acc }}&{% endif %}{% if to_acc %}to_acc={{ to_acc }}&{% endif %}per_page={{ per_page }}&page={{ page_obj.number }}&format=pdf" 
+                       class="btn btn-outline-danger btn-sm">
+                        <i class="bi bi-file-earmark-pdf-fill me-1"></i> Download PDF
+                    </a>
+                </div>
+            </div>
+
+            <!-- Filter & Range Row -->
+            <form method="get" class="row g-2 align-items-center mt-2 pt-2 border-top">
+                {% if target_book %}
+                    <input type="hidden" name="book_pk" value="{{ target_book.pk }}">
+                {% endif %}
+                <div class="col-auto">
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                        <input type="text" name="q" value="{{ search_q }}" placeholder="Search title or accession..." class="form-control" style="width: 200px;">
+                    </div>
+                </div>
+
+                <!-- Accession Range Filter -->
+                <div class="col-auto">
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-white">Acc From</span>
+                        <input type="text" name="from_acc" value="{{ from_acc }}" placeholder="e.g. 00001" class="form-control" style="width: 100px;">
+                        <span class="input-group-text bg-white">To</span>
+                        <input type="text" name="to_acc" value="{{ to_acc }}" placeholder="e.g. 00048" class="form-control" style="width: 100px;">
+                    </div>
+                </div>
+
+                {% if not target_book and branches %}
+                <div class="col-auto">
+                    <select name="branch" class="form-select form-select-sm" style="width: 160px;">
+                        <option value="">All Branches</option>
+                        {% for b in branches %}
+                            <option value="{{ b.pk }}" {% if selected_branch == b.pk %}selected{% endif %}>{{ b.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% endif %}
+
+                <!-- Batch Size Selector -->
+                <div class="col-auto">
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-white">Batch</span>
+                        <select name="per_page" class="form-select form-select-sm" onchange="this.form.submit()" style="width: 130px;">
+                            <option value="24" {% if per_page == 24 %}selected{% endif %}>24 (1 Sheet)</option>
+                            <option value="48" {% if per_page == 48 %}selected{% endif %}>48 (2 Sheets)</option>
+                            <option value="96" {% if per_page == 96 %}selected{% endif %}>96 (4 Sheets)</option>
+                            <option value="240" {% if per_page == 240 %}selected{% endif %}>240 (10 Sheets)</option>
+                            <option value="480" {% if per_page == 480 %}selected{% endif %}>480 (20 Sheets)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="col-auto">
+                    <button type="submit" class="btn btn-outline-secondary btn-sm">Apply</button>
+                    {% if search_q or selected_branch or from_acc or to_acc or per_page != 48 %}
+                        <a href="{% if target_book %}?book_pk={{ target_book.pk }}{% else %}{% url 'library:print_barcode_sheet' %}{% endif %}" class="btn btn-link btn-sm text-decoration-none">Reset</a>
+                    {% endif %}
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Printable A4 Sheet Body -->
+    {% if label_items %}
+        <div class="a4-page-preview">
+            <div class="label-grid">
+                {% for item in label_items %}
+                    <div class="label-card">
+                        <!-- Top Header -->
+                        <div class="label-header">
+                            <span class="label-inst">GCOEK CENTRAL LIBRARY</span>
+                            <span class="label-branch">{{ item.branch_name|truncatechars:12 }}</span>
+                        </div>
+
+                        <!-- Book Title -->
+                        <div class="label-title" title="{{ item.copy.book.title }}">
+                            {{ item.copy.book.title }}
+                        </div>
+
+                        <!-- Middle QR + Details -->
+                        <div class="label-body">
+                            <div class="label-qr-wrap" title="Scan Accession: {{ item.accession_number }}">
+                                <img src="{{ item.qr_data_uri }}" alt="QR {{ item.accession_number }}">
+                            </div>
+                            <div class="label-info">
+                                <div class="label-acc-number">{{ item.accession_number }}</div>
+                                <div class="label-call-number">{{ item.call_no }}</div>
+                                
+                                <!-- CSS-based linear barcode aesthetic -->
+                                <div class="barcode-visual" aria-hidden="true">
+                                    <span style="width: 2px;"></span>
+                                    <span style="width: 1px;"></span>
+                                    <span style="width: 3px;"></span>
+                                    <span style="width: 1px;"></span>
+                                    <span style="width: 2px;"></span>
+                                    <span style="width: 4px;"></span>
+                                    <span style="width: 1px;"></span>
+                                    <span style="width: 2px;"></span>
+                                    <span style="width: 1px;"></span>
+                                    <span style="width: 3px;"></span>
+                                    <span style="width: 1px;"></span>
+                                    <span style="width: 2px;"></span>
+                                    <span style="width: 1px;"></span>
+                                    <span style="width: 4px;"></span>
+                                    <span style="width: 2px;"></span>
+                                    <span style="width: 1px;"></span>
+                                    <span style="width: 3px;"></span>
+                                    <span style="width: 1px;"></span>
+                                    <span style="width: 2px;"></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Bottom Footer -->
+                        <div class="label-footer">
+                            <span>Author: {{ item.copy.book.author|truncatechars:16 }}</span>
+                            <span>#{{ forloop.counter }}</span>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Bottom Pagination (Non-Printing) -->
+        {% if page_obj.has_other_pages %}
+            <div class="d-flex justify-content-center align-items-center gap-2 mb-5 no-print">
+                <nav aria-label="Label sheet pages">
+                    <ul class="pagination pagination-sm mb-0">
+                        {% if page_obj.has_previous %}
+                            <li class="page-item">
+                                <a class="page-link" href="?{% if target_book %}book_pk={{ target_book.pk }}&{% endif %}{% if copy_ids_param %}copy_ids={{ copy_ids_param }}&{% endif %}{% if search_q %}q={{ search_q }}&{% endif %}{% if selected_branch %}branch={{ selected_branch }}&{% endif %}{% if from_acc %}from_acc={{ from_acc }}&{% endif %}{% if to_acc %}to_acc={{ to_acc }}&{% endif %}per_page={{ per_page }}&page={{ page_obj.previous_page_number }}">Previous</a>
+                            </li>
+                        {% else %}
+                            <li class="page-item disabled"><span class="page-link">Previous</span></li>
+                        {% endif %}
+
+                        <li class="page-item active">
+                            <span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+                        </li>
+
+                        {% if page_obj.has_next %}
+                            <li class="page-item">
+                                <a class="page-link" href="?{% if target_book %}book_pk={{ target_book.pk }}&{% endif %}{% if copy_ids_param %}copy_ids={{ copy_ids_param }}&{% endif %}{% if search_q %}q={{ search_q }}&{% endif %}{% if selected_branch %}branch={{ selected_branch }}&{% endif %}{% if from_acc %}from_acc={{ from_acc }}&{% endif %}{% if to_acc %}to_acc={{ to_acc }}&{% endif %}per_page={{ per_page }}&page={{ page_obj.next_page_number }}">Next</a>
+                            </li>
+                        {% else %}
+                            <li class="page-item disabled"><span class="page-link">Next</span></li>
+                        {% endif %}
+                    </ul>
+                </nav>
+            </div>
+        {% endif %}
+
+    {% else %}
+        <div class="card border-0 shadow-sm p-5 text-center mx-auto" style="max-width: 600px;">
+            <i class="bi bi-qr-code-scan display-4 text-muted mb-3"></i>
+            <h5 class="fw-bold">No Copies Found</h5>
+            <p class="text-muted">No physical book copies matched your current search or range criteria.</p>
+            <div>
+                <a href="{% url 'library:inventory_management' %}" class="btn btn-primary btn-sm">
+                    Go to Inventory Management
+                </a>
+            </div>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

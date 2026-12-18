@@ -1,0 +1,249 @@
+{% extends 'base.html' %}
+{% block title %}Library Clearance — {{ profile.prn }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <!-- Breadcrumbs & Header -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-1">
+                    <li class="breadcrumb-item"><a href="{% url 'accounts:student_list' %}">Students</a></li>
+                    <li class="breadcrumb-item"><a href="{% url 'accounts:student_detail' profile.pk %}">{{ profile.prn }}</a></li>
+                    <li class="breadcrumb-item active" aria-current="page">No Dues Certificate</li>
+                </ol>
+            </nav>
+            <h2 class="mb-0">
+                <i class="bi bi-patch-check me-2 text-primary"></i>Library Clearance & No Dues Status
+            </h2>
+            <p class="text-muted small mb-0 mt-1">Official examination and graduation library liability verification</p>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="{% url 'accounts:student_detail' profile.pk %}" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left me-1"></i>Back to Student Profile
+            </a>
+        </div>
+    </div>
+
+    <!-- Student Info Summary Card -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body py-3">
+            <div class="row align-items-center g-3">
+                <div class="col-auto">
+                    <div class="student-avatar-box" style="width: 50px; height: 50px; font-size: 16pt;">
+                        <span class="avatar-initials">{{ profile.user.first_name|slice:':1' }}{{ profile.user.last_name|slice:':1' }}</span>
+                    </div>
+                </div>
+                <div class="col">
+                    <h5 class="mb-1">{{ profile.user.get_full_name|default:profile.user.username }}</h5>
+                    <div class="text-muted small">
+                        PRN: <strong class="font-monospace text-primary">{{ profile.prn }}</strong> ·
+                        Branch: <strong>{{ profile.branch.name|default:'General Engineering' }}</strong> ·
+                        Class: <strong>{{ profile.get_academic_year_display }}</strong> ·
+                        Email: {{ profile.email }}
+                    </div>
+                </div>
+                <div class="col-auto">
+                    {% if has_dues %}
+                    <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-3 py-2 fs-6">
+                        <i class="bi bi-x-octagon-fill me-1"></i>DUES PENDING
+                    </span>
+                    {% else %}
+                    <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 fs-6">
+                        <i class="bi bi-check-circle-fill me-1"></i>NIL DUES (CLEAR)
+                    </span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Dues Verification Metrics Row -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="card metric-card h-100 {% if active_loans %}border-danger border-2{% endif %}">
+                <div class="card-body">
+                    <div class="metric-label">Active Borrowed Books</div>
+                    <div class="d-flex align-items-baseline gap-2">
+                        <h3 class="mb-0 {% if active_loans %}text-danger{% else %}text-success{% endif %}">
+                            {{ active_loans|length }}
+                        </h3>
+                        <span class="small text-muted">copies in possession</span>
+                    </div>
+                    <div class="small mt-2 {% if active_loans %}text-danger{% else %}text-muted{% endif %}">
+                        {% if active_loans %}
+                        <i class="bi bi-exclamation-triangle-fill me-1"></i>Must be returned to counter
+                        {% else %}
+                        <i class="bi bi-check2 me-1"></i>All borrowed books surrendered
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card metric-card h-100 {% if total_unpaid_fine_amount > 0 %}border-danger border-2{% endif %}">
+                <div class="card-body">
+                    <div class="metric-label">Outstanding Fines</div>
+                    <div class="d-flex align-items-baseline gap-2">
+                        <h3 class="mb-0 {% if total_unpaid_fine_amount > 0 %}text-danger{% else %}text-success{% endif %}">
+                            ₹{{ total_unpaid_fine_amount }}
+                        </h3>
+                        <span class="small text-muted">unpaid overdue/lost fine</span>
+                    </div>
+                    <div class="small mt-2 {% if total_unpaid_fine_amount > 0 %}text-danger{% else %}text-muted{% endif %}">
+                        {% if total_unpaid_fine_amount > 0 %}
+                        <i class="bi bi-exclamation-triangle-fill me-1"></i>Must be paid in full
+                        {% else %}
+                        <i class="bi bi-check2 me-1"></i>Zero outstanding fine balance
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card metric-card h-100 {% if has_dues %}bg-light{% else %}border-success border-2 bg-success-subtle{% endif %}">
+                <div class="card-body">
+                    <div class="metric-label">Certificate Eligibility</div>
+                    <h4 class="mb-0 {% if has_dues %}text-muted{% else %}text-success fw-bold{% endif %}">
+                        {% if has_dues %}BLOCKED{% else %}ELIGIBLE FOR ISSUE{% endif %}
+                    </h4>
+                    <div class="small mt-2 {% if has_dues %}text-muted{% else %}text-success{% endif %}">
+                        {% if has_dues %}
+                        Clear all liabilities below to enable
+                        {% else %}
+                        <i class="bi bi-patch-check-fill me-1"></i>Ready for official issuance
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Clearance Decision & Action Card -->
+    {% if not has_dues %}
+    <div class="card border-success border-2 shadow-sm mb-4">
+        <div class="card-body p-4 text-center">
+            <div class="mb-3">
+                <i class="bi bi-patch-check-fill text-success display-4"></i>
+            </div>
+            <h4 class="text-success fw-bold mb-2">Student is Fully Cleared for Library No Dues</h4>
+            <p class="text-muted mx-auto mb-4" style="max-width: 650px;">
+                The central database confirms that <strong>{{ profile.user.get_full_name|default:profile.user.username }} ({{ profile.prn }})</strong> has <strong>0 active borrowed books</strong> and <strong>₹0.00 unpaid fines</strong>. You can now issue their official, tamper-evident Library Clearance Certificate.
+            </p>
+
+            <a href="{% url 'accounts:student_no_dues_pdf' profile.pk %}" class="btn btn-success btn-lg px-4 shadow">
+                <i class="bi bi-file-earmark-pdf-fill me-2 fs-5"></i>Generate & Download Official No Dues Certificate (PDF)
+            </a>
+
+            <div class="small text-muted mt-3">
+                <i class="bi bi-shield-check me-1"></i>Official computer-generated PDF with unique reference number, GCOEK college seal, and verification QR code.
+            </div>
+        </div>
+    </div>
+    {% else %}
+    <div class="alert alert-danger shadow-sm mb-4">
+        <div class="d-flex align-items-center gap-2 mb-1">
+            <i class="bi bi-exclamation-octagon-fill fs-4"></i>
+            <h5 class="alert-heading mb-0">Library Clearance Cannot Be Issued Yet</h5>
+        </div>
+        <p class="small mb-0">
+            This student has pending liabilities. All borrowed books must be checked back into the library inventory, and any outstanding fines must be collected before the official No Dues Certificate can be generated.
+        </p>
+    </div>
+    {% endif %}
+
+    <!-- Itemized Liabilities Table (if any) -->
+    {% if active_loans %}
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white py-3">
+            <h5 class="mb-0 text-danger">
+                <i class="bi bi-journal-x me-2"></i>Pending Unreturned Books ({{ active_loans|length }})
+            </h5>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Accession No.</th>
+                        <th>Book Title</th>
+                        <th>Branch</th>
+                        <th>Issued Date</th>
+                        <th>Due Date</th>
+                        <th>Status</th>
+                        <th class="text-end">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for loan in active_loans %}
+                    <tr>
+                        <td><span class="badge bg-light text-dark border font-monospace">{{ loan.book_copy.accession_number }}</span></td>
+                        <td><strong>{{ loan.book_copy.book.title }}</strong></td>
+                        <td>{{ loan.book_copy.branch.name|default:'Unassigned' }}</td>
+                        <td>{{ loan.issue_date|date:'d M Y' }}</td>
+                        <td>
+                            {{ loan.due_date }}
+                            {% if loan.is_overdue %}
+                            <span class="badge bg-danger ms-1">{{ loan.overdue_days }}d overdue</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if loan.is_overdue %}
+                            <span class="badge bg-danger-subtle text-danger">Overdue</span>
+                            {% else %}
+                            <span class="badge bg-primary-subtle text-primary">Issued</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end">
+                            <a href="{% url 'library:return_book' %}?q={{ loan.book_copy.accession_number }}" class="btn btn-sm btn-outline-primary">
+                                <i class="bi bi-box-arrow-in-down-left me-1"></i>Process Return
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if unpaid_fines %}
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white py-3">
+            <h5 class="mb-0 text-danger">
+                <i class="bi bi-currency-rupee me-2"></i>Unpaid Overdue Fines ({{ unpaid_fines|length }})
+            </h5>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Book Copy</th>
+                        <th>Fine Reason</th>
+                        <th>Assessed Date</th>
+                        <th>Amount Due</th>
+                        <th class="text-end">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for fine in unpaid_fines %}
+                    <tr>
+                        <td><strong>{{ fine.loan.book_copy.book.title }}</strong> ({{ fine.loan.book_copy.accession_number }})</td>
+                        <td>{{ fine.reason }}</td>
+                        <td>{{ fine.created_at|date:'d M Y' }}</td>
+                        <td><strong class="text-danger">₹{{ fine.amount }}</strong></td>
+                        <td class="text-end">
+                            <a href="{% url 'library:fine_list' %}?q={{ profile.prn }}" class="btn btn-sm btn-outline-danger">
+                                <i class="bi bi-credit-card me-1"></i>Collect Fine
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

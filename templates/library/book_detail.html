@@ -1,0 +1,229 @@
+{% extends 'base.html' %}
+{% block title %}{{ book.title }}{% endblock %}
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="mb-1">{{ book.title }}</h2>
+            <p class="text-muted mb-0">{{ book.author }} · {{ book.category|default:'General' }}</p>
+            <div class="d-flex align-items-center flex-wrap gap-2 mt-2">
+                {% if book.is_universal %}
+                <span class="badge bg-success text-white py-1 px-2"><i class="bi bi-globe me-1"></i> Common to All Branches (First Year / General)</span>
+                {% endif %}
+                <span class="badge {% if available_to_borrow %}bg-success{% else %}bg-secondary{% endif %}">
+                    {% if available_to_borrow %}{{ available_to_borrow }} available to borrow{% else %}No copy free to borrow{% endif %}
+                </span>
+            </div>
+        </div>
+        {% if user.is_admin or user.is_librarian %}
+        <div class="d-flex gap-2">
+            <a href="{% url 'library:book_edit' book.pk %}" class="btn btn-outline-primary">Edit</a>
+            <a href="{% url 'library:add_copy' book.pk %}" class="btn btn-primary">Add Copy</a>
+            <a href="{% url 'library:record_book_acquisition' book.pk %}" class="btn btn-outline-success">Record Purchase</a>
+            {% if book.is_archived %}
+            <form method="post" action="{% url 'library:book_restore' book.pk %}" onsubmit="return confirm('Restore this book to the active catalogue?');">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-outline-success">Restore to catalogue</button>
+            </form>
+            {% else %}
+            <form method="post" action="{% url 'library:book_archive' book.pk %}" onsubmit="return confirm('Archive this book?');">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-outline-danger">Archive</button>
+            </form>
+            {% endif %}
+        </div>
+        {% elif user.is_student and not user.is_admin and can_reserve %}
+        <form method="post" action="{% url 'library:reserve_book' book.pk %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline-primary"><i class="bi bi-bookmark-plus me-1"></i>Join reservation queue</button>
+        </form>
+        {% endif %}
+    </div>
+
+    <div class="row g-4">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <h5 class="card-title">Summary</h5>
+                    <p class="mb-3">{{ book.description|default:'No summary is available for this title.'|linebreaksbr }}</p>
+                    <div class="row g-3 small">
+                        <div class="col-sm-6 col-lg-3"><strong>ISBN:</strong> {{ book.isbn|default:'-' }}</div>
+                        <div class="col-sm-6 col-lg-3"><strong>Publisher:</strong> {{ book.publisher|default:'-' }}</div>
+                        <div class="col-sm-6 col-lg-3"><strong>Edition:</strong> {{ book.edition|default:'-' }}</div>
+                        <div class="col-sm-6 col-lg-3"><strong>Year:</strong> {{ book.publication_year|default:'-' }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {% if user.is_student and not user.is_admin %}
+        {% if content_guide %}
+        <div class="col-12">
+            <div class="card border-0 shadow-sm border-start border-primary border-4">
+                <div class="card-body">
+                    <h5 class="card-title"><i class="bi bi-lightbulb me-2"></i>How this book can help you</h5>
+                    <h6>What the book covers</h6>
+                    <p>{{ content_guide.summary|linebreaksbr }}</p>
+                    <h6>Useful for {{ content_guide.branch.name }}</h6>
+                    <p>{{ content_guide.branch_usefulness|linebreaksbr }}</p>
+                    {% if content_guide.also_useful_for %}<p class="mb-1"><strong>Also useful for:</strong> {{ content_guide.also_useful_for }}</p>{% endif %}
+                    {% if content_guide.level %}<p class="mb-1"><strong>Suggested level:</strong> {{ content_guide.level }}</p>{% endif %}
+                    <p class="small text-muted mb-0">These are general guides based on the title and common course coverage. Check the book and your course syllabus for exact topics.</p>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="col-12">
+            <div class="alert alert-info mb-0">
+                <strong>Reservations:</strong> Join the waiting list when no unheld copy is available. You will have {{ reservation_hold_days }} days to collect a copy after it is offered. A reservation does not count toward your 3-book limit; the book counts only after it is issued. A title with active reservations cannot be renewed.
+                {% if active_reservation %}
+                <div class="mt-2">Your reservation is <strong>{{ active_reservation.get_status_display }}</strong>. Check your email when a copy is offered.</div>
+                {% elif has_active_loan %}
+                <div class="mt-2">You already have this title on loan.</div>
+                {% elif available_to_borrow %}
+                <div class="mt-2">A copy is currently available to borrow; a reservation is not needed.</div>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+
+        {% if purchase_summary %}
+        <div class="col-12">
+            <section class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+                        <div>
+                            <h5 class="card-title mb-1">Purchase history</h5>
+                            <p class="text-muted small mb-0">Counts include only purchase batches recorded in this system and visible to your branch access.</p>
+                        </div>
+                        <a class="btn btn-sm btn-outline-primary" href="{% url 'library:report_acquisitions' %}">Acquisition report</a>
+                    </div>
+                    <div class="row g-3 mb-3">
+                        <div class="col-sm-4"><div class="border rounded p-3"><div class="small text-muted">Recorded purchase events</div><strong class="fs-5">{{ purchase_summary.purchase_count }}</strong></div></div>
+                        <div class="col-sm-4"><div class="border rounded p-3"><div class="small text-muted">Copies purchased</div><strong class="fs-5">{{ purchase_summary.copy_count }}</strong></div></div>
+                        <div class="col-sm-4"><div class="border rounded p-3"><div class="small text-muted">Recorded spend</div><strong class="fs-5">₹{{ purchase_summary.total_spend|floatformat:2 }}</strong></div></div>
+                    </div>
+                    {% if purchase_batches %}
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover align-middle mb-0">
+                            <thead><tr><th>Purchase date</th><th>Branch</th><th>Copies</th><th>Unit cost</th><th>Batch total</th><th>Supplier / invoice</th><th>Accession numbers</th></tr></thead>
+                            <tbody>
+                                {% for batch in purchase_batches %}
+                                <tr>
+                                    <td>{{ batch.purchased_on|date:'M j, Y' }}</td>
+                                    <td>{{ batch.branch.name }}</td>
+                                    <td>{{ batch.quantity }}</td>
+                                    <td>₹{{ batch.unit_cost|floatformat:2 }}</td>
+                                    <td>₹{{ batch.total_cost|floatformat:2 }}</td>
+                                    <td>{{ batch.supplier|default:'—' }}{% if batch.invoice_reference %}<div class="small text-muted">{{ batch.invoice_reference }}</div>{% endif %}</td>
+                                    <td>{% for copy in batch.copies.all %}{{ copy.accession_number }}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <p class="text-muted mb-0">No purchase batches have been recorded for this title yet.</p>
+                    {% endif %}
+                </div>
+            </section>
+        </div>
+        {% endif %}
+
+        <div class="col-12">
+            <section class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+                        <div>
+                            <h5 class="card-title mb-1">Circulation history</h5>
+                            <p class="text-muted small mb-0">Automatically calculated from recorded loan issues. Re-issuing a returned copy counts again; renewing the same loan does not.</p>
+                        </div>
+                        <div class="d-flex flex-wrap gap-3">
+                            <div><div class="small text-muted">Times issued</div><strong class="fs-5">{{ circulation_summary.times_issued }}</strong></div>
+                            <div><div class="small text-muted">Unique copies issued</div><strong class="fs-5">{{ circulation_summary.copies_ever_issued }}</strong></div>
+                            <div><div class="small text-muted">Currently on loan</div><strong class="fs-5">{{ circulation_summary.active_issues }}</strong></div>
+                            {% if circulation_summary.last_issued_at %}<div><div class="small text-muted">Last issue</div><strong>{{ circulation_summary.last_issued_at|date:'M j, Y' }}</strong></div>{% endif %}
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <h5 class="card-title">Availability by branch</h5>
+                    <p class="form-text">Branch counts show physical copies marked available. The overall count above accounts for pickup holds.</p>
+                    {% if branch_availability %}
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0">
+                            <thead><tr><th>Branch</th><th>Available</th><th>Total</th></tr></thead>
+                            <tbody>
+                                {% for branch in branch_availability %}
+                                <tr>
+                                    <td>{{ branch.branch__name|default:'Unassigned' }}</td>
+                                    <td>{% if branch.available %}<span class="text-success fw-semibold">{{ branch.available }}</span>{% else %}<span class="text-muted">0</span>{% endif %}</td>
+                                    <td>{{ branch.total }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <p class="text-muted mb-0">No active physical copies have been added.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-8">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                        <h5 class="card-title mb-0">Physical copies</h5>
+                        {% if copies and user.is_admin or user.is_librarian %}
+                        <div class="d-flex gap-2">
+                            <a href="{% url 'library:print_book_labels' book.pk %}" class="btn btn-sm btn-outline-dark" title="Print standard 3x8 sticker sheet for all copies">
+                                <i class="bi bi-printer me-1"></i> Sticker Sheet
+                            </a>
+                            <a href="{% url 'library:print_book_labels' book.pk %}?format=pdf" class="btn btn-sm btn-outline-danger" title="Download printable PDF label sheet">
+                                <i class="bi bi-file-earmark-pdf me-1"></i> PDF Labels
+                            </a>
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% if copies %}
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0 align-middle">
+                            <thead><tr><th>Accession</th><th>Branch</th><th>Status</th><th>Actions</th></tr></thead>
+                            <tbody>
+                                {% for copy in copies %}
+                                <tr>
+                                    <td class="fw-semibold">{{ copy.accession_number }}</td>
+                                    <td>{{ copy.branch.name|default:'Unassigned' }}</td>
+                                    <td><span class="badge {% if copy.status == 'available' %}bg-success{% elif copy.status == 'issued' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">{{ copy.get_status_display }}</span></td>
+                                    <td>
+                                        {% if user.is_admin or copy.branch_id in staff_branch_ids %}
+                                            <div class="btn-group btn-group-sm">
+                                                <a href="{% url 'library:print_qr' copy.pk %}" class="btn btn-outline-primary" title="View Single QR">View QR</a>
+                                                <a href="{% url 'library:print_barcode_sheet' %}?copy_ids={{ copy.pk }}" class="btn btn-outline-dark" title="Print Sticker Label"><i class="bi bi-tag"></i> Label</a>
+                                            </div>
+                                        {% else %}
+                                            <span class="badge bg-light text-muted border">Cross-branch ({{ copy.branch.name|default:'Unassigned' }})</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <p class="text-muted mb-0">No copies have been added for this title yet.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Government College of Engineering, Kolhapur Library Management System — Manage books, students, and borrowing efficiently.">
+    <title>{% block title %}Library{% endblock %} — Government College of Engineering, Kolhapur Library</title>
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Custom CSS -->
+    {% load static %}
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
+    {% block extra_css %}{% endblock %}
+</head>
+<body class="{% if user.is_authenticated %}app-shell{% else %}auth-shell{% endif %}">
+    {% if user.is_authenticated %}
+    <div class="d-flex" id="wrapper">
+        <!-- Sidebar -->
+        <nav id="sidebar" class="sidebar">
+            <div class="sidebar-header">
+                <h4 class="mb-0"><i class="bi bi-book-half me-2"></i>GCOE</h4>
+                <small class="text-muted">Government College of Engineering, Kolhapur Library</small>
+            </div>
+            <hr class="sidebar-divider">
+            <ul class="nav flex-column">
+                <li class="nav-item">
+                    <a class="nav-link {% if request.resolver_match.url_name == 'dashboard' or request.resolver_match.url_name == 'home' %}active{% endif %}" href="{% url 'library:dashboard' %}">
+                        <i class="bi bi-speedometer2 me-2"></i> Dashboard
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if 'book' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'library:book_list' %}">
+                        <i class="bi bi-journal-bookmark me-2"></i> Books
+                    </a>
+                </li>
+                {% if user.is_admin or user.is_librarian %}
+                <li class="nav-item">
+                    <a class="nav-link {% if request.resolver_match.url_name == 'bulk_book_import' %}active{% endif %}" href="{% url 'library:bulk_book_import' %}">
+                        <i class="bi bi-file-earmark-spreadsheet me-2"></i> Bulk Book Import
+                    </a>
+                </li>
+                {% endif %}
+
+                {% if user.is_admin or user.is_librarian %}
+                <li class="sidebar-section-title">Circulation</li>
+                <li class="nav-item">
+                    <a class="nav-link {% if request.resolver_match.url_name == 'issue_book' %}active{% endif %}" href="{% url 'library:issue_book' %}">
+                        <i class="bi bi-box-arrow-up-right me-2"></i> Issue Book
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if request.resolver_match.url_name == 'return_book' %}active{% endif %}" href="{% url 'library:return_book' %}">
+                        <i class="bi bi-box-arrow-in-down-left me-2"></i> Return Book
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if request.resolver_match.url_name == 'renewal_list' %}active{% endif %}" href="{% url 'library:renewal_list' %}">
+                        <i class="bi bi-arrow-repeat me-2"></i> Renew Loan
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if request.resolver_match.url_name == 'staff_circulation' %}active{% endif %}" href="{% url 'library:staff_circulation' %}">
+                        <i class="bi bi-person-workspace me-2"></i> Staff Circulation
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if request.resolver_match.url_name == 'reservation_list' %}active{% endif %}" href="{% url 'library:reservation_list' %}">
+                        <i class="bi bi-bookmark-check me-2"></i> Reservations
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if request.resolver_match.url_name == 'fine_list' %}active{% endif %}" href="{% url 'library:fine_list' %}">
+                        <i class="bi bi-currency-rupee me-2"></i> Fines
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if 'inventory' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'library:inventory_management' %}">
+                        <i class="bi bi-boxes me-2"></i> Inventory
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if 'label' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'library:print_barcode_sheet' %}">
+                        <i class="bi bi-tag me-2"></i> Spine Labels
+                    </a>
+                </li>
+                <li class="sidebar-section-title">People</li>
+                <li class="nav-item">
+                    <a class="nav-link {% if 'student' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'accounts:student_list' %}">
+                        <i class="bi bi-mortarboard me-2"></i> Students
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if 'staff' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'accounts:staff_list' %}">
+                        <i class="bi bi-person-workspace me-2"></i> Staff
+                    </a>
+                </li>
+                {% if user.is_admin %}
+                <li class="nav-item">
+                    <a class="nav-link {% if 'librarian' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'accounts:librarian_list' %}">
+                        <i class="bi bi-person-badge me-2"></i> Librarians
+                    </a>
+                </li>
+                {% endif %}
+
+                <li class="sidebar-section-title">Reports</li>
+                <li class="nav-item">
+                    <a class="nav-link {% if 'report' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'library:reports' %}">
+                        <i class="bi bi-bar-chart-line me-2"></i> Reports
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if 'accreditation' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'library:accreditation_studio' %}">
+                        <i class="bi bi-patch-check me-2"></i> Accreditation Evidence
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if request.resolver_match.url_name == 'demand_planning' %}active{% endif %}" href="{% url 'library:demand_planning' %}">
+                        <i class="bi bi-graph-up-arrow me-2"></i> Demand Planning
+                    </a>
+                </li>
+                {% if user.is_admin %}
+                <li class="nav-item">
+                    <a class="nav-link {% if request.resolver_match.url_name == 'audit_logs' %}active{% endif %}" href="{% url 'accounts:audit_logs' %}">
+                        <i class="bi bi-shield-check me-2"></i> Audit Logs
+                    </a>
+                </li>
+                {% endif %}
+                {% endif %}
+
+                {% if user.is_student and not user.is_admin %}
+                <li class="sidebar-section-title">My Library</li>
+                <li class="nav-item">
+                    <a class="nav-link {% if request.resolver_match.url_name == 'renewal_list' %}active{% endif %}" href="{% url 'library:renewal_list' %}">
+                        <i class="bi bi-journal-text me-2"></i> My Loans & Reservations
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if request.resolver_match.url_name == 'student_notifications' %}active{% endif %}" href="{% url 'library:student_notifications' %}">
+                        <i class="bi bi-bell me-2"></i> Notifications
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if request.resolver_match.url_name == 'my_library_card' %}active{% endif %}" href="{% url 'accounts:my_library_card' %}">
+                        <i class="bi bi-qr-code me-2"></i> My Library Card
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if request.resolver_match.url_name == 'ebook_portals' %}active{% endif %}" href="{% url 'library:ebook_portals' %}">
+                        <i class="bi bi-laptop me-2"></i> E-Book Portals & NPTEL
+                    </a>
+                </li>
+                {% endif %}
+            </ul>
+        </nav>
+
+        <!-- Page Content -->
+        <div id="page-content-wrapper" class="flex-grow-1">
+            <!-- Top Navbar -->
+            <nav class="navbar navbar-expand-lg top-navbar">
+                <div class="container-fluid">
+                    <button class="btn btn-link sidebar-toggle" id="sidebarToggle">
+                        <i class="bi bi-list fs-4"></i>
+                    </button>
+                    <div class="d-flex align-items-center ms-auto">
+                        <div class="dropdown">
+                            <a class="nav-link dropdown-toggle d-flex align-items-center" href="#" role="button" data-bs-toggle="dropdown">
+                                <div class="avatar-circle me-2">{% if user.first_name %}{{ user.first_name.0 }}{% endif %}{% if user.last_name %}{{ user.last_name.0 }}{% elif not user.first_name %}{{ user.username.0|upper }}{% endif %}</div>
+                                <span class="d-none d-md-inline">{{ user.get_full_name|default:user.username }}</span>
+                                <span class="badge bg-primary ms-2">{% if user.is_admin %}Administrator{% else %}{{ user.get_role_display }}{% endif %}</span>
+                            </a>
+                            <ul class="dropdown-menu dropdown-menu-end">
+                                <li><a class="dropdown-item" href="{% url 'accounts:change_password' %}"><i class="bi bi-key me-2"></i>Change Password</a></li>
+                                <li><hr class="dropdown-divider"></li>
+                                <li>
+                                    <form method="post" action="{% url 'accounts:logout' %}">
+                                        {% csrf_token %}
+                                        <button class="dropdown-item text-danger" type="submit"><i class="bi bi-box-arrow-right me-2"></i>Logout</button>
+                                    </form>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </nav>
+
+            <!-- Main Content -->
+            <main class="main-content">
+                {% if messages %}
+                <div class="container-fluid">
+                    {% for message in messages %}
+                    <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                        <i class="bi {% if message.tags == 'success' %}bi-check-circle{% elif message.tags == 'error' or message.tags == 'danger' %}bi-exclamation-triangle{% elif message.tags == 'warning' %}bi-exclamation-circle{% else %}bi-info-circle{% endif %} me-2"></i>
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                {% block content %}{% endblock %}
+            </main>
+        </div>
+    </div>
+    {% else %}
+    <!-- Unauthenticated pages (login) -->
+    <main>
+        {% if messages %}
+        <div class="container mt-3">
+            {% for message in messages %}
+            <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+        {% block content_noauth %}{% endblock %}
+    </main>
+    {% endif %}
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script>
+        // Sidebar toggle
+        document.getElementById('sidebarToggle')?.addEventListener('click', function() {
+            document.getElementById('wrapper')?.classList.toggle('toggled');
+        });
+    </script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

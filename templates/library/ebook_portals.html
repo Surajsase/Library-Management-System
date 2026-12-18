@@ -1,0 +1,139 @@
+{% extends 'base.html' %}
+{% block title %}E-Book Portals & Digital Learning Resources{% endblock %}
+{% block content %}
+<div class="container-fluid py-4">
+    <!-- Header -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-1">
+                    <li class="breadcrumb-item"><a href="{% url 'library:dashboard' %}">Dashboard</a></li>
+                    <li class="breadcrumb-item active" aria-current="page">E-Book Portals</li>
+                </ol>
+            </nav>
+            <h2 class="mb-1"><i class="bi bi-laptop text-primary me-2"></i>National E-Book & Digital Portals</h2>
+            <p class="text-muted mb-0">Authorized direct access to Govt. of India repositories, open textbooks, and peer-reviewed scholarly collections.</p>
+        </div>
+        <a href="{% url 'library:book_list' %}" class="btn btn-outline-secondary">
+            <i class="bi bi-book me-1"></i>Search College Physical Library
+        </a>
+    </div>
+
+    <!-- Search & Filter Bar -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body">
+            <form method="get" class="row g-2 align-items-center">
+                <div class="col-md-7">
+                    <div class="input-group">
+                        <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+                        <input type="text" name="q" value="{{ query }}" class="form-control" placeholder="Search portals by keyword (e.g., NPTEL, thesis, open access, engineering)...">
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <select name="category" class="form-select">
+                        <option value="">All Categories ({{ total_portals }})</option>
+                        {% for cat in categories %}
+                        <option value="{{ cat }}" {% if selected_category == cat %}selected{% endif %}>{{ cat }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary flex-grow-1">Filter</button>
+                    {% if query or selected_category %}
+                    <a href="{% url 'library:ebook_portals' %}" class="btn btn-outline-secondary" title="Reset Filters"><i class="bi bi-x-lg"></i></a>
+                    {% endif %}
+                </div>
+            </form>
+
+            <!-- Category Filter Pills -->
+            <div class="d-flex flex-wrap gap-2 mt-3 pt-3 border-top">
+                <a href="{% url 'library:ebook_portals' %}" class="btn btn-sm {% if not selected_category %}btn-primary{% else %}btn-outline-secondary{% endif %}">
+                    All Portals ({{ total_portals }})
+                </a>
+                {% for cat in categories %}
+                <a href="{% url 'library:ebook_portals' %}?category={{ cat|urlencode }}{% if query %}&q={{ query|urlencode }}{% endif %}"
+                   class="btn btn-sm {% if selected_category == cat %}btn-primary{% else %}btn-outline-secondary{% endif %}">
+                    {{ cat }}
+                </a>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Portals Grid -->
+    <div class="row g-4 mb-4">
+        {% for portal in portals %}
+        <div class="col-md-6 col-xl-4">
+            <div class="card h-100 border-0 shadow-sm d-flex flex-column justify-content-between">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start mb-3">
+                        <span class="badge px-2 py-1" style="background-color: {{ portal.color }}; color: #fff;">
+                            {{ portal.badge }}
+                        </span>
+                        <span class="d-inline-flex align-items-center justify-content-center rounded-circle" style="width: 44px; height: 44px; background-color: {{ portal.color }}15;">
+                            <i class="bi {{ portal.icon }} fs-4" style="color: {{ portal.color }};"></i>
+                        </span>
+                    </div>
+
+                    <h5 class="card-title fw-bold mb-2">{{ portal.title }}</h5>
+                    <div class="badge bg-light text-dark border mb-3">{{ portal.category }}</div>
+                    <p class="card-text text-muted small" style="line-height: 1.5;">{{ portal.description }}</p>
+
+                    <!-- Tags -->
+                    <div class="d-flex flex-wrap gap-1 mb-3">
+                        {% for tag in portal.tags %}
+                        <span class="badge bg-secondary-subtle text-secondary small">{{ tag }}</span>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <div class="card-footer bg-white border-top-0 pt-0 pb-3 px-3">
+                    <a href="{{ portal.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline-primary w-100 d-flex justify-content-between align-items-center">
+                        <span>Open Official Portal</span>
+                        <i class="bi bi-box-arrow-up-right"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <div class="col-12">
+            <div class="card border-0 shadow-sm text-center py-5">
+                <div class="card-body">
+                    <i class="bi bi-search text-muted fs-1 mb-3 d-block"></i>
+                    <h5>No portals match your search criteria</h5>
+                    <p class="text-muted">Try clearing the search query or selecting "All Categories".</p>
+                    <a href="{% url 'library:ebook_portals' %}" class="btn btn-primary">Reset Filters</a>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- Institutional Guide for Engineering Students -->
+    <div class="card border-0 shadow-sm bg-light">
+        <div class="card-body p-4">
+            <h5 class="fw-bold mb-3"><i class="bi bi-info-circle text-primary me-2"></i>Institutional Student Guide: Digital Learning Resources</h5>
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <div class="border rounded p-3 bg-white h-100">
+                        <h6 class="fw-bold text-primary mb-2"><i class="bi bi-mortarboard me-1"></i>NPTEL & SWAYAM Credits</h6>
+                        <p class="small text-muted mb-0">Under Shivaji University / AICTE guidelines, students can transfer up to 20% of elective course credits per semester through verified NPTEL/SWAYAM MOOC certifications.</p>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="border rounded p-3 bg-white h-100">
+                        <h6 class="fw-bold text-success mb-2"><i class="bi bi-bank me-1"></i>NDLI Institutional Club</h6>
+                        <p class="small text-muted mb-0">Students can create a free account on the National Digital Library of India using their college email address for unrestricted access to rare manuscripts, books, and lecture simulations.</p>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="border rounded p-3 bg-white h-100">
+                        <h6 class="fw-bold text-danger mb-2"><i class="bi bi-building me-1"></i>Shivaji University Central Library</h6>
+                        <p class="small text-muted mb-0">Barr. Balasaheb Khardekar Central Library provides remote DELNET access and IEEE/ScienceDirect institutional subscriptions through the campus network.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

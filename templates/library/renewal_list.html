@@ -1,0 +1,106 @@
+{% extends 'base.html' %}
+{% block title %}Renew Loans{% endblock %}
+{% block content %}
+<div class="container-fluid py-4">
+    {% if not is_student_view %}
+    {% include 'library/_circulation_nav.html' %}
+    {% endif %}
+    <div class="mb-4">
+        {% if is_student_view %}
+        <h2 class="mb-1">My loans and reservations</h2>
+        <p class="text-muted mb-0">Review your current and past loans and track reservation status. Contact the library staff if you need a renewal.</p>
+        {% else %}
+        <h2 class="mb-1">Renew a loan</h2>
+        <p class="text-muted mb-0">
+            {% if selected_branch %}Showing active loans for {{ selected_branch.name }}. {% endif %}
+            Search by PRN, student name, title, author, ISBN, or accession number.
+        </p>
+        {% endif %}
+    </div>
+
+    {% if not is_student_view %}
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body">
+            <form method="get" class="row g-2 align-items-end">
+                <div class="col-md-10">
+                    <label class="form-label" for="renewal-search">Find an active loan</label>
+                    <div class="input-group">
+                        <input class="form-control font-monospace" id="renewal-search" name="q" value="{{ q }}" placeholder="PRN, student, book, or accession number" data-scan-submit="true">
+                        <button class="btn btn-outline-primary" type="button" data-barcode-scan data-target="renewal-search" data-target-name="PRN or Accession Number" title="Scan Student QR Code or Book Barcode">
+                            <i class="bi bi-qr-code-scan me-1"></i>Scan
+                        </button>
+                    </div>
+                </div>
+                {% if selected_branch %}<input type="hidden" name="branch" value="{{ selected_branch.pk }}">{% endif %}
+                <div class="col-md-2"><button class="btn btn-primary w-100" type="submit"><i class="bi bi-search me-1"></i>Search</button></div>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="card border-0 shadow-sm">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead><tr><th>Book / copy</th>{% if not is_student_view %}<th>Student</th>{% else %}<th>Loan status</th>{% endif %}<th>{% if is_student_view %}Issued / due / returned{% else %}Due date{% endif %}</th><th>Renewals</th>{% if not is_student_view %}<th>Cost</th>{% endif %}<th></th></tr></thead>
+                <tbody>
+                    {% for loan in loans %}
+                    <tr>
+                        <td><strong>{{ loan.book_copy.book.title }}</strong><div class="small text-muted">{{ loan.book_copy.accession_number }} · {{ loan.book_copy.branch.name|default:'Unassigned' }}</div></td>
+                        {% if not is_student_view %}<td>{{ loan.student.user.get_full_name|default:loan.student.user.username }}<div class="small text-muted">{{ loan.student.prn }} · {{ loan.student.email }}</div><div class="small text-muted">{{ loan.student.user.phone|default:'No phone' }}</div></td>{% else %}<td><span class="badge {% if loan.status == 'issued' and loan.is_overdue %}bg-danger{% elif loan.status == 'issued' %}bg-primary{% else %}bg-secondary{% endif %}">{{ loan.get_status_display }}{% if loan.status == 'issued' and loan.is_overdue %} · overdue{% endif %}</span></td>{% endif %}
+                        <td>{% if is_student_view %}{{ loan.issue_date|date:'Y-m-d' }} / {{ loan.due_date }} / {{ loan.return_date|date:'Y-m-d'|default:'-' }}{% else %}{{ loan.due_date }}{% if loan.is_overdue %}<div class="small text-danger">{{ loan.overdue_days }} day(s) overdue</div>{% endif %}{% endif %}</td>
+                        <td>{{ loan.renewal_count }} / {{ max_renewals }}</td>
+                        {% if not is_student_view %}<td>{% if loan.book_copy.purchase_cost is not None %}₹{{ loan.book_copy.purchase_cost }}{% else %}<span class="text-muted">Not recorded</span>{% endif %}</td>{% endif %}
+                        <td class="text-end">
+                            {% if is_student_view %}
+                            {% if loan.status == 'issued' %}<span class="small text-muted">Contact library staff to renew</span>{% endif %}
+                            {% elif loan.renewal_count < max_renewals and loan.status == 'issued' %}
+                            <form method="post" action="{% url 'library:renew_book' loan.pk %}">
+                                {% csrf_token %}
+                                <button class="btn btn-sm btn-outline-primary text-nowrap" type="submit">Renew for 30 days</button>
+                            </form>
+                            {% else %}<span class="small text-muted">Limit reached</span>{% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="{% if is_student_view %}5{% else %}6{% endif %}" class="text-center text-muted py-4">{% if q %}No active loans match your search.{% elif is_student_view %}No loan history yet.{% else %}There are no active loans to renew.{% endif %}</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% if loans.paginator.num_pages > 1 %}
+    <nav class="mt-3" aria-label="Renewal results pages">
+        <ul class="pagination pagination-sm justify-content-end">
+            {% if loans.has_previous %}<li class="page-item"><a class="page-link" href="?q={{ q|urlencode }}{% if selected_branch %}&branch={{ selected_branch.pk }}{% endif %}&page={{ loans.previous_page_number }}">Previous</a></li>{% endif %}
+            <li class="page-item disabled"><span class="page-link">{{ loans.number }} / {{ loans.paginator.num_pages }}</span></li>
+            {% if loans.has_next %}<li class="page-item"><a class="page-link" href="?q={{ q|urlencode }}{% if selected_branch %}&branch={{ selected_branch.pk }}{% endif %}&page={{ loans.next_page_number }}">Next</a></li>{% endif %}
+        </ul>
+    </nav>
+    {% endif %}
+
+    {% if is_student_view %}
+    <div class="card border-0 shadow-sm mt-4">
+        <div class="card-header bg-white"><h5 class="mb-0">My reservations</h5></div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead><tr><th>Book</th><th>Status</th><th>Reserved</th><th>Pickup</th><th></th></tr></thead>
+                <tbody>
+                    {% for reservation in student_reservations %}
+                    <tr>
+                        <td>{{ reservation.book.title }}</td>
+                        <td><span class="badge {% if reservation.status == 'available' %}bg-success{% elif reservation.status == 'pending' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">{{ reservation.get_status_display }}</span></td>
+                        <td>{{ reservation.reserved_date|date:'Y-m-d' }}</td>
+                        <td>{% if reservation.status == 'available' and reservation.notified_date %}Available since {{ reservation.notified_date|date:'Y-m-d' }}{% else %}—{% endif %}</td>
+                        <td>{% if reservation.status == 'pending' or reservation.status == 'available' %}<form method="post" action="{% url 'library:cancel_reservation' reservation.pk %}">{% csrf_token %}<button type="submit" class="btn btn-sm btn-outline-danger">Cancel</button></form>{% endif %}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="5" class="text-center text-muted py-4">No reservation history yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% include 'library/_barcode_scanner.html' %}
+{% endblock %}

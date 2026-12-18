@@ -1,0 +1,121 @@
+{% extends 'base.html' %}
+{% block title %}Return Book{% endblock %}
+{% block content %}
+<div class="container-fluid py-4">
+    {% include 'library/_circulation_nav.html' %}
+    <div class="mb-4">
+        <h2 class="mb-1">Return a book</h2>
+        <p class="text-muted mb-0">Search active loans by student, book title, author, ISBN, or accession number.</p>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body">
+            <h5 class="card-title mb-2">
+                <i class="bi bi-upc-scan me-2 text-primary"></i>Return by Scanning Accession Barcode / QR Code
+            </h5>
+            <form method="post" class="row g-2 align-items-end">
+                {% csrf_token %}
+                <div class="col-md-8">
+                    <label class="form-label fw-semibold" for="return-scan-input">Book Accession Number</label>
+                    <div class="input-group">
+                        <input class="form-control font-monospace" id="return-scan-input" name="accession_number" maxlength="50" placeholder="Scan barcode or enter accession number (e.g. 00022)" required data-scan-submit="true">
+                        <button class="btn btn-outline-primary" type="button" data-barcode-scan data-target="return-scan-input" data-target-name="Book Accession Number" title="Scan Book Barcode or QR Code">
+                            <i class="bi bi-camera me-1"></i>Scan with Camera
+                        </button>
+                    </div>
+                    <div class="form-text small">Scan barcode on book spine or type accession number. Submits automatically after scan.</div>
+                </div>
+                <div class="col-md-4">
+                    <button class="btn btn-primary w-100" type="submit">
+                        <i class="bi bi-check2-circle me-1"></i>Return Scanned Copy
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body">
+            <form method="get" class="row g-2 align-items-end">
+                <div class="col-md-10">
+                    <label class="form-label" for="loan-search">Find an active loan</label>
+                    <input class="form-control" id="loan-search" name="q" value="{{ q }}" placeholder="PRN, student name, title, author, ISBN, or accession number">
+                </div>
+                <div class="col-md-2"><button class="btn btn-primary w-100" type="submit"><i class="bi bi-search me-1"></i>Search</button></div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead><tr><th>Book / copy</th><th>Student</th><th>Issued / due</th><th>Cost</th><th>Late fine</th><th>Actions</th></tr></thead>
+                <tbody>
+                    {% for loan in loans %}
+                    <tr>
+                        <td><strong>{{ loan.book_copy.book.title }}</strong><div class="small text-muted">{{ loan.book_copy.accession_number }} · {{ loan.book_copy.branch.name|default:'Unassigned' }}</div></td>
+                        <td>{{ loan.student.user.get_full_name|default:loan.student.user.username }}<div class="small text-muted">{{ loan.student.prn }} · {{ loan.student.email }}</div><div class="small text-muted">{{ loan.student.user.phone|default:'No phone' }}</div></td>
+                        <td>{{ loan.issue_date|date:'d M Y' }}<div class="small {% if loan.is_overdue %}text-danger{% else %}text-muted{% endif %}">Due {{ loan.due_date }}{% if loan.is_overdue %} · {{ loan.overdue_days }} day(s) overdue{% endif %}</div></td>
+                        <td>{% if loan.book_copy.purchase_cost is not None %}₹{{ loan.book_copy.purchase_cost }}{% else %}<span class="text-muted">Not recorded</span>{% endif %}</td>
+                        <td>{% if loan.is_overdue %}₹{{ fine_per_day }} / day{% else %}—{% endif %}</td>
+                        <td class="text-nowrap">
+                            <form method="post" class="d-inline">
+                                {% csrf_token %}
+                                <input type="hidden" name="accession_number" value="{{ loan.book_copy.accession_number }}">
+                                <button class="btn btn-sm btn-primary" type="submit">Return</button>
+                            </form>
+                            <form method="post" action="{% url 'library:mark_loan_lost' loan.pk %}" class="d-inline" onsubmit="return confirm('Mark this copy as lost and assess its recorded purchase cost plus any accrued overdue fine?');">
+                                {% csrf_token %}
+                                <button class="btn btn-sm btn-outline-danger" type="submit">Mark lost</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="6" class="text-center text-muted py-4">{% if q %}No active loans match your search.{% else %}There are no active loans to return.{% endif %}</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if loans|length >= 100 %}<div class="card-footer text-muted small">Showing the first 100 matches. Add a search term to narrow results.</div>{% endif %}
+    </div>
+
+    <div class="d-flex justify-content-between align-items-end mt-5 mb-3">
+        <div>
+            <h3 class="mb-1">Lost copies</h3>
+            <p class="text-muted mb-0">If a lost copy is found, restore it here to make it available for borrowing again.</p>
+        </div>
+    </div>
+    <div class="card border-0 shadow-sm">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead><tr><th>Book / copy</th><th>Student</th><th>Lost loan due date</th><th>Replacement charge</th><th>Action</th></tr></thead>
+                <tbody>
+                    {% for loan in lost_loans %}
+                    <tr>
+                        <td><strong>{{ loan.book_copy.book.title }}</strong><div class="small text-muted">{{ loan.book_copy.accession_number }} · {{ loan.book_copy.branch.name|default:'Unassigned' }}</div></td>
+                        <td>{{ loan.student.user.get_full_name|default:loan.student.user.username }}<div class="small text-muted">{{ loan.student.prn }} · {{ loan.student.email }}</div></td>
+                        <td>{{ loan.due_date }}</td>
+                        <td>
+                            {% for fine in loan.fines.all %}
+                                {% if not fine.is_paid and 'Lost book replacement' in fine.reason %}₹{{ fine.amount }}{% endif %}
+                            {% empty %}—{% endfor %}
+                        </td>
+                        <td>
+                            <form method="post" action="{% url 'library:restore_lost_loan' loan.pk %}" onsubmit="return confirm('Restore this recovered copy to available inventory? Any unpaid replacement charge will be reversed; paid charges remain unchanged.');">
+                                {% csrf_token %}
+                                <button class="btn btn-sm btn-outline-success text-nowrap" type="submit">
+                                    <i class="bi bi-arrow-counterclockwise me-1"></i>Restore to inventory
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="5" class="text-center text-muted py-4">{% if q %}No lost copies match your search.{% else %}There are no lost copies to restore.{% endif %}</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% include 'library/_barcode_scanner.html' %}
+{% endblock %}

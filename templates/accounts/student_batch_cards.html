@@ -1,0 +1,328 @@
+{% extends 'base.html' %}
+{% block title %}Batch Print Student Library Cards{% endblock %}
+
+{% block extra_css %}
+<style>
+/* On-Screen Preview Styles */
+.batch-preview-container {
+    max-width: 1200px;
+    margin: 0 auto;
+}
+
+.a4-print-sheet {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+    margin: 0 auto 30px auto;
+    padding: 12mm 10mm;
+    box-sizing: border-box;
+    width: 210mm;
+    min-height: 297mm;
+    border-radius: 6px;
+}
+
+.batch-badge-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    grid-template-rows: repeat(4, 1fr);
+    gap: 8mm 6mm;
+}
+
+.batch-card {
+    border: 1.5px solid #0f172a;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #ffffff;
+    display: flex;
+    flex-direction: column;
+    height: 60mm;
+    box-sizing: border-box;
+    position: relative;
+}
+
+.batch-card-header {
+    background: #1e3a8a !important;
+    color: #ffffff !important;
+    padding: 4px 8px;
+    text-align: center;
+    border-bottom: 2px solid #b91c1c;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+}
+
+.batch-card-header .inst-title {
+    font-size: 7.5pt;
+    font-weight: 800;
+    letter-spacing: 0.3px;
+    line-height: 1.1;
+    margin: 0;
+    text-transform: uppercase;
+}
+
+.batch-card-header .inst-sub {
+    font-size: 5.5pt;
+    font-weight: 500;
+    opacity: 0.9;
+    margin: 1px 0 0 0;
+    letter-spacing: 0.5px;
+}
+
+.batch-card-body {
+    padding: 6px 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-grow: 1;
+    gap: 6px;
+}
+
+.batch-card-avatar {
+    width: 38px;
+    height: 38px;
+    background: #e2e8f0;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11pt;
+    font-weight: 700;
+    color: #1e293b;
+    flex-shrink: 0;
+}
+
+.batch-card-details {
+    flex-grow: 1;
+    min-width: 0;
+    line-height: 1.2;
+}
+
+.batch-student-name {
+    font-size: 8.5pt;
+    font-weight: 700;
+    color: #0f172a;
+    margin-bottom: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.batch-student-prn {
+    font-family: monospace;
+    font-size: 8pt;
+    font-weight: 800;
+    color: #1d4ed8;
+    margin-bottom: 2px;
+}
+
+.batch-student-branch {
+    font-size: 6.5pt;
+    color: #334155;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.batch-student-meta {
+    font-size: 6pt;
+    color: #64748b;
+    margin-top: 1px;
+}
+
+.batch-card-qr {
+    width: 52px;
+    height: 52px;
+    flex-shrink: 0;
+    text-align: center;
+}
+
+.batch-card-qr img {
+    width: 48px;
+    height: 48px;
+    display: block;
+    margin: 0 auto;
+}
+
+.batch-card-footer {
+    background: #f1f5f9;
+    border-top: 1px solid #e2e8f0;
+    padding: 2px 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 5.5pt;
+    color: #475569;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+}
+
+/* Print CSS */
+@media print {
+    @page {
+        size: A4 portrait;
+        margin: 8mm 6mm;
+    }
+
+    body {
+        background: #ffffff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    /* Hide Navigation and UI Chrome */
+    .d-print-none,
+    nav,
+    aside,
+    #sidebar,
+    .navbar,
+    footer,
+    .btn,
+    .alert {
+        display: none !important;
+    }
+
+    .main-content,
+    #page-content-wrapper,
+    #wrapper,
+    .container-fluid {
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 100% !important;
+        display: block !important;
+    }
+
+    .a4-print-sheet {
+        border: none !important;
+        box-shadow: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 100% !important;
+        min-height: auto !important;
+        page-break-after: always !important;
+        break-after: page !important;
+    }
+
+    .a4-print-sheet:last-child {
+        page-break-after: avoid !important;
+        break-after: avoid !important;
+    }
+
+    .batch-badge-grid {
+        gap: 6mm 4mm !important;
+    }
+
+    .batch-card {
+        border: 1.5px solid #000000 !important;
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+    }
+
+    .batch-card-header {
+        background: #1e3a8a !important;
+        color: #ffffff !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4 batch-preview-container">
+    <!-- Header / Actions Toolbar (Hidden on Print) -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 d-print-none">
+        <div>
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-1">
+                    <li class="breadcrumb-item"><a href="{% url 'accounts:student_list' %}">Students</a></li>
+                    <li class="breadcrumb-item active" aria-current="page">Batch Print ID Cards</li>
+                </ol>
+            </nav>
+            <h2 class="mb-0">
+                <i class="bi bi-printer me-2 text-primary"></i>Batch Print Student Library Cards
+            </h2>
+            <p class="text-muted small mb-0 mt-1">
+                Showing <strong>{{ total_count }} student{{ total_count|pluralize }}</strong> across <strong>{{ pages|length }} A4 sheet{{ pages|length|pluralize }}</strong> (8 cards per page).
+                {% if selected_branch %}· Branch: <strong>{{ selected_branch.name }}</strong>{% endif %}
+                {% if selected_year %}· Class: <strong>{{ selected_year }}</strong>{% endif %}
+                {% if query %}· Search: <strong>"{{ query }}"</strong>{% endif %}
+            </p>
+        </div>
+        <div class="d-flex gap-2">
+            <button onclick="window.print()" class="btn btn-primary">
+                <i class="bi bi-printer-fill me-1"></i>Print All Sheets
+            </button>
+            <a href="{% url 'accounts:student_list' %}" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left me-1"></i>Back to Students
+            </a>
+        </div>
+    </div>
+
+    <!-- Helpful Guidance Notice (Hidden on Print) -->
+    <div class="alert alert-info py-2 d-flex align-items-center gap-2 mb-4 d-print-none">
+        <i class="bi bi-info-circle-fill fs-5 text-primary"></i>
+        <div class="small">
+            <strong>Printing Tip:</strong> In your browser print dialog, select <strong>Paper Size: A4</strong>, <strong>Orientation: Portrait</strong>, and check <strong>Background graphics</strong>. The cards are arranged 2 columns × 4 rows (8 cards per sheet) ready for card cutters or PVC badge pouches.
+        </div>
+    </div>
+
+    <!-- Multi-Page Print Layout -->
+    {% for page in pages %}
+    <div class="a4-print-sheet">
+        <div class="batch-badge-grid">
+            {% for item in page %}
+            <div class="batch-card">
+                <!-- Card Header -->
+                <div class="batch-card-header">
+                    <div class="inst-title">GOVT. COLLEGE OF ENGINEERING, KOLHAPUR</div>
+                    <div class="inst-sub">CENTRAL LIBRARY · STUDENT IDENTITY CARD</div>
+                </div>
+
+                <!-- Card Body -->
+                <div class="batch-card-body">
+                    <div class="batch-card-avatar">
+                        {{ item.profile.user.first_name|slice:':1' }}{{ item.profile.user.last_name|slice:':1' }}
+                    </div>
+
+                    <div class="batch-card-details">
+                        <div class="batch-student-name">
+                            {{ item.profile.user.get_full_name|default:item.profile.user.username }}
+                        </div>
+                        <div class="batch-student-prn">
+                            {{ item.profile.prn }}
+                        </div>
+                        <div class="batch-student-branch">
+                            {{ item.profile.branch.name|default:'General Engineering' }}
+                        </div>
+                        <div class="batch-student-meta">
+                            {{ item.profile.get_academic_year_display }} · {{ item.profile.email }}
+                        </div>
+                    </div>
+
+                    <div class="batch-card-qr">
+                        <img src="data:image/png;base64,{{ item.qr_base64 }}" alt="QR Code for {{ item.profile.prn }}">
+                    </div>
+                </div>
+
+                <!-- Card Footer -->
+                <div class="batch-card-footer">
+                    <span>STATUS: <strong>ACTIVE</strong></span>
+                    <span>GCOEK CENTRAL LIBRARY</span>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% empty %}
+    <div class="card border-0 shadow-sm text-center py-5">
+        <div class="card-body">
+            <i class="bi bi-person-x display-3 text-muted mb-3 d-block"></i>
+            <h5>No students match your filter criteria</h5>
+            <p class="text-muted small">Select a different branch, academic year, or clear your search query.</p>
+            <a href="{% url 'accounts:student_list' %}" class="btn btn-outline-primary">Return to Student List</a>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

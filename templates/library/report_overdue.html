@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+{% block title %}Overdue Report{% endblock %}
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h2 class="mb-0">Overdue books</h2>
+            <p class="text-muted small mb-0">List of overdue items across students and staff borrowers.</p>
+        </div>
+        <a href="{% url 'library:report_overdue' %}?export=csv{% if request.GET.urlencode %}&{{ request.GET.urlencode }}{% endif %}" class="btn btn-primary">
+            <i class="bi bi-file-earmark-spreadsheet me-1"></i>Export CSV
+        </a>
+    </div>
+    <div class="card border-0 shadow-sm">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0 align-middle">
+                    <thead>
+                        <tr>
+                            <th>Borrower</th>
+                            <th>Type</th>
+                            <th>Department</th>
+                            <th>Copy Branch</th>
+                            <th>Book</th>
+                            <th>Accession number</th>
+                            <th>Due Date</th>
+                            <th>Days Overdue</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for loan in overdue %}
+                        <tr>
+                            <td>
+                                <strong>{{ loan.borrower_name }}</strong>
+                                <div class="small text-muted font-monospace">{{ loan.borrower_id }}</div>
+                            </td>
+                            <td><span class="badge {{ loan.borrower_badge_class }}">{{ loan.borrower_type }}</span></td>
+                            <td>{{ loan.borrower_dept }}</td>
+                            <td>{{ loan.book_copy.branch.name|default:'Unassigned' }}</td>
+                            <td>{{ loan.book_copy.book.title }}</td>
+                            <td><span class="badge bg-light text-dark border font-monospace">{{ loan.book_copy.accession_number }}</span></td>
+                            <td>{{ loan.due_date }}</td>
+                            <td><span class="badge bg-danger">{{ loan.overdue_days }} day{{ loan.overdue_days|pluralize }} overdue</span></td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="8" class="text-center text-muted py-4">No overdue books found.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

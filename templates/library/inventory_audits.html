@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+{% block title %}Stock Audits{% endblock %}
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="mb-1">Stock audits</h2>
+            <p class="text-muted mb-0">Start a point-in-time stock check and scan copies as they are physically verified.</p>
+        </div>
+        <a href="{% url 'library:inventory_management' %}" class="btn btn-outline-secondary">Inventory management</a>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body">
+            <h5 class="card-title">Start an audit</h5>
+            <p class="text-muted">The audit captures active copies in the selected branch, or all branches, when it starts.</p>
+            <form method="post" class="row g-3 align-items-end">
+                {% csrf_token %}
+                <div class="col-md-5">
+                    <label class="form-label" for="{{ form.name.id_for_label }}">Audit name</label>
+                    {{ form.name }}
+                    {% if form.name.errors %}<div class="text-danger small">{{ form.name.errors|join:', ' }}</div>{% endif %}
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" for="{{ form.branch.id_for_label }}">Branch</label>
+                    {{ form.branch }}
+                    {% if form.branch.errors %}<div class="text-danger small">{{ form.branch.errors|join:', ' }}</div>{% endif %}
+                </div>
+                <div class="col-md-3"><button type="submit" class="btn btn-primary">Start stock audit</button></div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white"><h5 class="mb-0">Audit history</h5></div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead><tr><th>Audit</th><th>Branch</th><th>Started</th><th>Progress</th><th>Status</th><th></th></tr></thead>
+                <tbody>
+                    {% for audit in audits %}
+                    <tr>
+                        <td>{{ audit.name }}</td>
+                        <td>{{ audit.branch.name|default:'All branches' }}</td>
+                        <td>{{ audit.created_at|date:'Y-m-d H:i' }}</td>
+                        <td>{{ audit.found_count }} / {{ audit.item_count }} found</td>
+                        <td><span class="badge {% if audit.is_complete %}bg-secondary{% else %}bg-primary{% endif %}">{% if audit.is_complete %}Complete{% else %}In progress{% endif %}</span></td>
+                        <td><a href="{% url 'library:inventory_audit_detail' audit.pk %}" class="btn btn-sm btn-outline-primary">View audit</a></td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="6" class="text-center text-muted py-4">No stock audits yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

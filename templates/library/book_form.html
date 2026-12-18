@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="container py-4">
+    <div class="card border-0 shadow-sm mx-auto" style="max-width: 800px;">
+        <div class="card-body p-4">
+            <h2 class="mb-3">{{ title }}</h2>
+            <form method="post" enctype="multipart/form-data" novalidate>
+                {% csrf_token %}
+                {% for field in form %}
+                {% if field.field.widget.input_type == 'checkbox' %}
+                <div class="form-check mb-3 p-3 bg-light rounded border">
+                    {{ field }}
+                    <label for="{{ field.id_for_label }}" class="form-check-label fw-bold text-dark ms-2">{{ field.label }}</label>
+                    {% if field.help_text %}<div class="form-text mt-1 text-muted">{{ field.help_text }}</div>{% endif %}
+                    {% if field.errors %}<div class="text-danger small mt-1">{{ field.errors|join:', ' }}</div>{% endif %}
+                </div>
+                {% else %}
+                <div class="mb-3">
+                    <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
+                    {{ field }}
+                    {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+                    {% if field.errors %}<div class="text-danger small mt-1">{{ field.errors|join:', ' }}</div>{% endif %}
+                </div>
+                {% endif %}
+                {% endfor %}
+                {% if copy_form %}
+                <hr class="my-4">
+                <h5 class="mb-1">First physical copy</h5>
+                <p class="text-muted small">Add the accession number and choose the branch where this copy is held.</p>
+                {% for field in copy_form %}
+                <div class="mb-3">
+                    <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
+                    {{ field }}
+                    {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+                    {% if field.errors %}<div class="text-danger small mt-1">{{ field.errors|join:', ' }}</div>{% endif %}
+                </div>
+                {% endfor %}
+                {% endif %}
+                <button type="submit" class="btn btn-primary">Save</button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

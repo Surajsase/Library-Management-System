@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% block title %}Confirm Copy Withdrawal{% endblock %}
+{% block content %}
+<div class="container py-4">
+    <h2 class="mb-1">Confirm copy withdrawal</h2>
+    <p class="text-muted mb-4">Confirming will permanently mark this accession as withdrawn. Its transaction history will be preserved.</p>
+    <div class="card border-danger shadow-sm mb-3">
+        <div class="card-body">
+            <dl class="row mb-0">
+                <dt class="col-sm-3">LCR number</dt><dd class="col-sm-9">{{ form.cleaned_data.lcr_number }}</dd>
+                <dt class="col-sm-3">Accession number</dt><dd class="col-sm-9">{{ copy.accession_number }}</dd>
+                <dt class="col-sm-3">Book title</dt><dd class="col-sm-9">{{ copy.book.title }}</dd>
+                <dt class="col-sm-3">Branch</dt><dd class="col-sm-9">{{ copy.branch.name|default:'Unassigned' }}</dd>
+                <dt class="col-sm-3">Reason</dt><dd class="col-sm-9">{{ form.cleaned_data.reason }}</dd>
+            </dl>
+        </div>
+    </div>
+    <form method="post" action="{% url 'library:confirm_copy_withdrawal' %}">
+        {% csrf_token %}
+        <input type="hidden" name="lcr_number" value="{{ form.cleaned_data.lcr_number }}">
+        <input type="hidden" name="accession_number" value="{{ form.cleaned_data.accession_number }}">
+        <input type="hidden" name="reason" value="{{ form.cleaned_data.reason }}">
+        <div class="form-check mb-3">
+            <input class="form-check-input" type="checkbox" name="confirm_withdrawal" value="yes" id="confirm-withdrawal" required>
+            <label class="form-check-label" for="confirm-withdrawal">I confirm this specific copy should be withdrawn.</label>
+        </div>
+        <button type="submit" class="btn btn-danger">Confirm withdrawal</button>
+        <a href="{% url 'library:withdraw_copy' %}" class="btn btn-outline-secondary">Cancel</a>
+    </form>
+</div>
+{% endblock %}

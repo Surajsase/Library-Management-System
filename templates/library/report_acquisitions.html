@@ -1,0 +1,95 @@
+{% extends 'base.html' %}
+{% block title %}Book Acquisition History{% endblock %}
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+        <div>
+            <h2 class="mb-1">Book Acquisition History</h2>
+            <p class="text-muted mb-0">Purchase batches explicitly recorded in the library system.</p>
+        </div>
+        <a class="btn btn-outline-success" href="?{% if selected_branch %}branch={{ selected_branch.pk }}&amp;{% endif %}export=csv">
+            <i class="bi bi-download me-1"></i>Export purchase history
+        </a>
+    </div>
+
+    <div class="alert alert-info">
+        This report counts documented purchase batches only. Existing copies or purchase costs entered before batch tracking was added are not treated as verified purchase events.
+    </div>
+
+    <form method="get" class="row g-2 align-items-end mb-4">
+        {% if request.user.is_admin %}
+        <div class="col-sm-5 col-lg-3">
+            <label class="form-label" for="acquisition-branch">Branch</label>
+            <select class="form-select" id="acquisition-branch" name="branch">
+                <option value="">All branches</option>
+                {% for branch in branches %}
+                <option value="{{ branch.pk }}" {% if selected_branch.pk == branch.pk %}selected{% endif %}>{{ branch.name }} ({{ branch.code }})</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-auto"><button class="btn btn-primary" type="submit">Apply</button></div>
+        {% endif %}
+    </form>
+
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-xl-4"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-muted">Purchase events</div><div class="fs-3 fw-semibold">{{ totals.purchase_events|default:0 }}</div></div></div></div>
+        <div class="col-6 col-xl-4"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-muted">Copies purchased</div><div class="fs-3 fw-semibold">{{ totals.copies_purchased|default:0 }}</div></div></div></div>
+        <div class="col-12 col-xl-4"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-muted">Recorded spend</div><div class="fs-3 fw-semibold">₹{{ totals.total_spend|default:0|floatformat:2 }}</div></div></div></div>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white"><h5 class="mb-0">By title</h5></div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead><tr><th>Title</th><th>Purchase events</th><th>Copies purchased</th><th>Total recorded spend</th></tr></thead>
+                <tbody>
+                    {% for summary in title_summaries %}
+                    <tr>
+                        <td><a href="{% url 'library:book_detail' summary.book_id %}">{{ summary.book__title }}</a><div class="small text-muted">{{ summary.book__author }}</div></td>
+                        <td>{{ summary.purchase_events }}</td>
+                        <td>{{ summary.copies_purchased }}</td>
+                        <td>₹{{ summary.total_spend|floatformat:2 }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="4" class="text-center text-muted py-4">No purchase batches have been recorded{% if selected_branch %} for this branch{% endif %}.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white"><h5 class="mb-0">Purchase batches</h5></div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead><tr><th>Date</th><th>Title</th><th>Branch</th><th>Copies</th><th>Unit cost</th><th>Batch total</th><th>Supplier / invoice</th><th>Accession numbers</th></tr></thead>
+                <tbody>
+                    {% for batch in acquisitions %}
+                    <tr>
+                        <td>{{ batch.purchased_on|date:'M j, Y' }}</td>
+                        <td><a href="{% url 'library:book_detail' batch.book_id %}">{{ batch.book.title }}</a></td>
+                        <td>{{ batch.branch.name }}</td>
+                        <td>{{ batch.quantity }}</td>
+                        <td>₹{{ batch.unit_cost|floatformat:2 }}</td>
+                        <td>₹{{ batch.total_cost|floatformat:2 }}</td>
+                        <td>{{ batch.supplier|default:'—' }}{% if batch.invoice_reference %}<div class="small text-muted">{{ batch.invoice_reference }}</div>{% endif %}</td>
+                        <td>{% for copy in batch.copies.all %}{{ copy.accession_number }}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="8" class="text-center text-muted py-4">No purchase batches have been recorded.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if acquisitions.has_other_pages %}
+        <div class="card-footer bg-white d-flex justify-content-between align-items-center">
+            <span class="small text-muted">Page {{ acquisitions.number }} of {{ acquisitions.paginator.num_pages }}</span>
+            <div class="btn-group">
+                {% if acquisitions.has_previous %}<a class="btn btn-sm btn-outline-secondary" href="?{% if selected_branch %}branch={{ selected_branch.pk }}&amp;{% endif %}page={{ acquisitions.previous_page_number }}">Previous</a>{% endif %}
+                {% if acquisitions.has_next %}<a class="btn btn-sm btn-outline-secondary" href="?{% if selected_branch %}branch={{ selected_branch.pk }}&amp;{% endif %}page={{ acquisitions.next_page_number }}">Next</a>{% endif %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

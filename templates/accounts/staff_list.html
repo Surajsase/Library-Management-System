@@ -1,0 +1,258 @@
+{% extends 'base.html' %}
+{% block title %}Staff Directory — Library{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <!-- Header -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <h2 class="mb-1">
+                <i class="bi bi-person-workspace text-primary me-2"></i>Staff Directory
+            </h2>
+            <p class="text-muted mb-0">
+                {% if user.is_admin %}
+                    All faculty and college staff members across all departments.
+                {% else %}
+                    Faculty and staff members for <strong>{{ librarian_branch.name|default:'your branch' }}</strong>.
+                {% endif %}
+            </p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{% url 'library:staff_circulation' %}" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left-right me-1"></i> Staff Circulation Desk
+            </a>
+            <a href="{% url 'accounts:staff_create' %}" class="btn btn-primary">
+                <i class="bi bi-person-plus-fill me-1"></i> Add Staff Member
+            </a>
+        </div>
+    </div>
+
+    <!-- Quick Stats Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-sm-6 col-xl-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body d-flex align-items-center">
+                    <div class="rounded-circle bg-primary-subtle text-primary p-3 me-3">
+                        <i class="bi bi-people-fill fs-4"></i>
+                    </div>
+                    <div>
+                        <div class="text-muted small text-uppercase fw-semibold">Registered Staff</div>
+                        <h3 class="mb-0 fw-bold">{{ total_staff }}</h3>
+                        <div class="small text-muted">
+                            {% if user.is_admin %}Across all branches{% else %}In {{ librarian_branch.name }}{% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body d-flex align-items-center">
+                    <div class="rounded-circle bg-success-subtle text-success p-3 me-3">
+                        <i class="bi bi-person-check-fill fs-4"></i>
+                    </div>
+                    <div>
+                        <div class="text-muted small text-uppercase fw-semibold">Active Borrowers</div>
+                        <h3 class="mb-0 fw-bold">{{ active_borrowers_count }}</h3>
+                        <div class="small text-muted">Staff currently holding copies</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body d-flex align-items-center">
+                    <div class="rounded-circle bg-warning-subtle text-warning p-3 me-3">
+                        <i class="bi bi-book-half fs-4"></i>
+                    </div>
+                    <div>
+                        <div class="text-muted small text-uppercase fw-semibold">Books on Loan to Staff</div>
+                        <h3 class="mb-0 fw-bold">{{ total_books_on_loan }}</h3>
+                        <div class="small text-muted">Active circulation items</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filter & Search Bar -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body">
+            <form method="get" class="row g-3 align-items-end">
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold" for="staff-q">Search</label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                        <input id="staff-q" type="search" name="q" value="{{ query }}" class="form-control" placeholder="Name, Employee ID, Dept...">
+                    </div>
+                </div>
+
+                {% if user.is_admin and branches.count > 1 %}
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold" for="staff-branch">Branch / Department</label>
+                    <select id="staff-branch" name="branch" class="form-select">
+                        <option value="">All Branches</option>
+                        {% for b in branches %}
+                        <option value="{{ b.pk }}" {% if selected_branch == b.pk|stringformat:'s' %}selected{% endif %}>{{ b.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% endif %}
+
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold" for="staff-status">Account Status</label>
+                    <select id="staff-status" name="status" class="form-select">
+                        <option value="">All Statuses</option>
+                        <option value="active" {% if status_filter == 'active' %}selected{% endif %}>Active Only</option>
+                        <option value="inactive" {% if status_filter == 'inactive' %}selected{% endif %}>Inactive Only</option>
+                    </select>
+                </div>
+
+                <div class="col-md-2 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="bi bi-funnel me-1"></i> Filter
+                    </button>
+                    {% if query or selected_branch or status_filter %}
+                    <a href="{% url 'accounts:staff_list' %}" class="btn btn-outline-secondary" title="Clear Filters">
+                        <i class="bi bi-x-lg"></i>
+                    </a>
+                    {% endif %}
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Staff Directory Table -->
+    <div class="card border-0 shadow-sm">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="ps-4">Employee ID</th>
+                            <th>Staff Name</th>
+                            <th>Branch / Department</th>
+                            <th>Contact</th>
+                            <th>Books on Loan</th>
+                            <th>Status</th>
+                            <th class="text-end pe-4">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for staff in page_obj %}
+                        <tr>
+                            <td class="ps-4 font-monospace fw-bold text-dark">
+                                {{ staff.employee_id }}
+                            </td>
+                            <td>
+                                <a href="{% url 'accounts:staff_detail' staff.pk %}" class="fw-semibold text-decoration-none">
+                                    {{ staff.name }}
+                                </a>
+                            </td>
+                            <td>
+                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle">
+                                    {{ staff.branch.name }}
+                                </span>
+                                {% if staff.department %}
+                                <div class="small text-muted mt-1">{{ staff.department }}</div>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if staff.email %}
+                                <div><i class="bi bi-envelope me-1 text-muted"></i><a href="mailto:{{ staff.email }}" class="text-decoration-none small text-dark">{{ staff.email }}</a></div>
+                                {% endif %}
+                                {% if staff.phone %}
+                                <div class="small text-muted"><i class="bi bi-telephone me-1"></i>{{ staff.phone }}</div>
+                                {% endif %}
+                                {% if not staff.email and not staff.phone %}
+                                <span class="text-muted">—</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if staff.active_loans_count > 0 %}
+                                    <span class="badge bg-warning text-dark">
+                                        <i class="bi bi-book me-1"></i>{{ staff.active_loans_count }} on loan
+                                    </span>
+                                {% else %}
+                                    <span class="badge bg-light text-muted border">0 on loan</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if staff.is_active %}
+                                    <span class="badge bg-success-subtle text-success border border-success-subtle">Active</span>
+                                {% else %}
+                                    <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">Inactive</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end pe-4">
+                                <div class="d-flex justify-content-end align-items-center gap-1">
+                                    <a href="{% url 'accounts:staff_detail' staff.pk %}" class="btn btn-sm btn-outline-primary" title="View Profile & Loans">
+                                        <i class="bi bi-eye"></i> View
+                                    </a>
+                                    {% if staff.active_loans_count == 0 %}
+                                    <form method="post" action="{% url 'accounts:staff_delete' staff.pk %}" class="d-inline" onsubmit="return confirm('Remove {{ staff.name }} from the faculty list?');">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-sm btn-outline-danger" title="Remove Faculty (No Loans)">
+                                            <i class="bi bi-trash3"></i>
+                                        </button>
+                                    </form>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="7" class="text-center py-5">
+                                <i class="bi bi-person-workspace display-4 text-muted mb-3 d-block"></i>
+                                <h5 class="fw-bold text-dark">No Staff Members Found</h5>
+                                <p class="text-muted mb-3">
+                                    {% if user.is_admin %}
+                                        No staff members match the selected criteria.
+                                    {% else %}
+                                        No staff members are registered under {{ librarian_branch.name|default:'your branch' }}.
+                                    {% endif %}
+                                </p>
+                                <a href="{% url 'accounts:staff_create' %}" class="btn btn-primary btn-sm">
+                                    <i class="bi bi-person-plus-fill me-1"></i> Register New Staff Member
+                                </a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        {% if page_obj.has_other_pages %}
+        <div class="card-footer bg-white d-flex justify-content-between align-items-center py-3">
+            <span class="small text-muted">
+                Showing {{ page_obj.start_index }}–{{ page_obj.end_index }} of {{ total_staff }} staff
+            </span>
+            <nav aria-label="Staff directory pagination">
+                <ul class="pagination pagination-sm mb-0">
+                    {% if page_obj.has_previous %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if query %}&q={{ query }}{% endif %}{% if selected_branch %}&branch={{ selected_branch }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}">Previous</a>
+                    </li>
+                    {% else %}
+                    <li class="page-item disabled"><span class="page-link">Previous</span></li>
+                    {% endif %}
+
+                    <li class="page-item active">
+                        <span class="page-link">{{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+                    </li>
+
+                    {% if page_obj.has_next %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if query %}&q={{ query }}{% endif %}{% if selected_branch %}&branch={{ selected_branch }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}">Next</a>
+                    </li>
+                    {% else %}
+                    <li class="page-item disabled"><span class="page-link">Next</span></li>
+                    {% endif %}
+                </ul>
+            </nav>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+{% block title %}Librarians{% endblock %}
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h2 class="mb-1">Librarians</h2>
+            <p class="text-muted mb-0">Manage staff accounts</p>
+        </div>
+        <a href="{% url 'accounts:librarian_create' %}" class="btn btn-primary">Add Librarian</a>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0 align-middle">
+                    <thead><tr><th>Username</th><th>Name</th><th>Email</th><th>Authorized branches</th><th>Status</th><th>Actions</th></tr></thead>
+                    <tbody>
+                        {% for librarian in librarians %}
+                        <tr>
+                            <td>{{ librarian.username }}</td>
+                            <td>{{ librarian.get_full_name|default:'-' }}</td>
+                            <td>{{ librarian.email }}</td>
+                            <td>{{ librarian.managed_branches.all|join:', '|default:'None assigned' }}</td>
+                            <td><span class="badge {% if librarian.is_active %}bg-success{% else %}bg-secondary{% endif %}">{% if librarian.is_active %}Active{% else %}Inactive{% endif %}</span></td>
+                            <td class="d-flex gap-2">
+                                <a href="{% url 'accounts:librarian_edit' librarian.pk %}" class="btn btn-sm btn-outline-primary">Edit</a>
+                                <form method="post" action="{% url 'accounts:toggle_librarian_status' librarian.pk %}">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm {% if librarian.is_active %}btn-outline-danger{% else %}btn-outline-success{% endif %}">
+                                        {% if librarian.is_active %}Deactivate{% else %}Activate{% endif %}
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="6" class="text-center text-muted py-4">No librarians found.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

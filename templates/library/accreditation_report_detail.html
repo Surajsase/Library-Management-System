@@ -1,0 +1,128 @@
+{% extends 'base.html' %}
+{% block title %}{{ report.title }} — Evidence Report{% endblock %}
+{% block extra_css %}
+<style>
+    @media print {
+        #sidebar, .top-navbar, .no-print, .alert-dismissible { display: none !important; }
+        #page-content-wrapper { width: 100% !important; }
+        .card { box-shadow: none !important; border: 1px solid #bbb !important; }
+        body { background: white !important; }
+    }
+</style>
+{% endblock %}
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+        <div>
+            <a class="small no-print" href="{% url 'library:accreditation_studio' %}"><i class="bi bi-arrow-left me-1"></i>All evidence reports</a>
+            <h2 class="mt-2 mb-1">{{ report.title }}</h2>
+            <div class="text-muted">{{ report.framework }}{% if report.criterion %} · {{ report.criterion }}{% endif %} · {{ report.branch.name|default:'All branches' }}</div>
+            <div class="small text-muted">Reporting period: {{ report.period_start }} to {{ report.period_end }} · Snapshot generated {{ report.generated_at|date:'Y-m-d H:i' }}</div>
+        </div>
+        <span class="badge fs-6 {% if report.status == 'approved' %}bg-success{% elif report.status == 'needs_changes' %}bg-danger{% elif report.status == 'submitted' %}bg-primary{% else %}bg-secondary{% endif %}">{{ report.get_status_display }}</span>
+    </div>
+
+    <div class="alert alert-info">
+        This report is a system-generated evidence snapshot, not an automatic declaration of compliance with an accreditation framework.
+    </div>
+    {% if report.review_note %}
+    <div class="alert {% if report.status == 'needs_changes' %}alert-warning{% else %}alert-success{% endif %}">
+        <strong>Review note{% if report.reviewed_by %} from {{ report.reviewed_by.get_full_name|default:report.reviewed_by.username }}{% endif %}:</strong> {{ report.review_note }}
+    </div>
+    {% endif %}
+
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white"><h5 class="mb-0">Key indicators</h5></div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead><tr><th>Indicator</th><th>Value</th><th>Data source / definition</th></tr></thead>
+                <tbody>
+                    {% for metric in report.metrics.metrics %}
+                    <tr><td>{{ metric.label }}</td><td class="fw-semibold">{{ metric.value }}</td><td class="small text-muted">{{ metric.source }}</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="row g-4 mb-4">
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white"><h5 class="mb-0">Collection by category</h5></div>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0"><thead><tr><th>Category</th><th>Active copies</th></tr></thead>
+                        <tbody>{% for category in report.metrics.category_distribution %}<tr><td>{{ category.category }}</td><td>{{ category.copy_count }}</td></tr>{% empty %}<tr><td colspan="2" class="text-muted text-center py-3">No category data.</td></tr>{% endfor %}</tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white"><h5 class="mb-0">Context and notes</h5></div>
+                <div class="card-body">{{ report.narrative|default:'No additional context supplied.'|linebreaks }}</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center gap-2">
+            <h5 class="mb-0">Supporting evidence</h5>
+            {% if report.status == 'approved' %}<span class="small text-success">Evidence locked after approval</span>{% endif %}
+        </div>
+        <div class="list-group list-group-flush">
+            {% for evidence in report.evidence_files.all %}
+            <a class="list-group-item list-group-item-action d-flex justify-content-between gap-3" href="{% url 'library:accreditation_evidence_download' evidence.pk %}">
+                <span><i class="bi bi-paperclip me-2"></i>{{ evidence.caption|default:evidence.file.name|cut:'accreditation_evidence/' }}</span>
+                <span class="small text-muted text-nowrap">{{ evidence.uploaded_at|date:'Y-m-d H:i' }}</span>
+            </a>
+            {% empty %}
+            <div class="list-group-item text-muted">No supporting documents attached yet.</div>
+            {% endfor %}
+        </div>
+        {% if report.status == 'draft' or report.status == 'needs_changes' %}
+        <div class="card-body border-top">
+            <form method="post" enctype="multipart/form-data" class="row g-2 align-items-end">
+                {% csrf_token %}
+                <div class="col-md-4">
+                    <label class="form-label" for="{{ evidence_form.caption.id_for_label }}">Caption</label>
+                    {{ evidence_form.caption }}
+                    {% for error in evidence_form.caption.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                </div>
+                <div class="col-md-5">
+                    <label class="form-label" for="{{ evidence_form.file.id_for_label }}">Evidence file</label>
+                    {{ evidence_form.file }}
+                    <div class="form-text">{{ evidence_form.file.help_text }}</div>
+                    {% for error in evidence_form.file.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                </div>
+                <div class="col-md-3"><button class="btn btn-outline-primary w-100" type="submit">Upload evidence</button></div>
+            </form>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="d-flex flex-wrap gap-2 no-print">
+        {% if report.status == 'draft' or report.status == 'needs_changes' %}
+        <form method="post" action="{% url 'library:submit_accreditation_report' report.pk %}">
+            {% csrf_token %}
+            <button class="btn btn-primary" type="submit">Submit for review</button>
+        </form>
+        {% endif %}
+        {% if report.status == 'submitted' and user.pk != report.created_by_id %}
+        <form method="post" action="{% url 'library:review_accreditation_report' report.pk %}" class="d-flex flex-wrap gap-2 align-items-end">
+            {% csrf_token %}
+            <div><label class="form-label small" for="review-note">Review note</label><textarea class="form-control" id="review-note" name="review_note" rows="2" placeholder="Required when requesting changes"></textarea></div>
+            <button class="btn btn-success" name="action" value="approve" type="submit">Approve</button>
+            <button class="btn btn-outline-warning" name="action" value="needs_changes" type="submit">Request changes</button>
+        </form>
+        {% endif %}
+        {% if report.status == 'approved' %}
+        <a class="btn btn-primary" href="{% url 'library:accreditation_report_export' report.pk %}"><i class="bi bi-download me-1"></i>Export CSV</a>
+        <button class="btn btn-outline-secondary" type="button" onclick="window.print()"><i class="bi bi-printer me-1"></i>Print / Save PDF</button>
+        {% endif %}
+    </div>
+    <div class="small text-muted mt-3">
+        Created by {{ report.created_by.get_full_name|default:report.created_by.username|default:'Former staff' }}.
+        {% if report.reviewed_at %}Reviewed {{ report.reviewed_at|date:'Y-m-d H:i' }} by {{ report.reviewed_by.get_full_name|default:report.reviewed_by.username|default:'Former staff' }}.{% endif %}
+    </div>
+</div>
+{% endblock %}

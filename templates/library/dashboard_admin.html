@@ -1,0 +1,274 @@
+{% extends 'base.html' %}
+{% block title %}Admin Dashboard{% endblock %}
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="mb-1">Admin dashboard</h2>
+            <p class="text-muted mb-0">Library overview and branch statistics</p>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="{% url 'library:bulk_book_import' %}" class="btn btn-outline-primary">Bulk Import</a>
+            <a href="{% url 'library:book_create' %}" class="btn btn-primary">Add Book</a>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-3"><div class="card metric-card h-100"><div class="card-body d-flex justify-content-between align-items-center"><div><div class="metric-label">Students</div><h3>{{ total_students }}</h3></div><span class="metric-icon"><i class="bi bi-mortarboard"></i></span></div></div></div>
+        <div class="col-md-3"><div class="card metric-card h-100"><div class="card-body d-flex justify-content-between align-items-center"><div><div class="metric-label">Books</div><h3>{{ total_books }}</h3></div><span class="metric-icon"><i class="bi bi-journal-bookmark"></i></span></div></div></div>
+        <div class="col-md-3"><div class="card metric-card h-100"><div class="card-body d-flex justify-content-between align-items-center"><div><div class="metric-label">Available copies</div><h3>{{ available_copies }}</h3></div><span class="metric-icon"><i class="bi bi-book"></i></span></div></div></div>
+        <div class="col-md-3"><div class="card metric-card h-100"><div class="card-body d-flex justify-content-between align-items-center"><div><div class="metric-label">Overdue loans</div><h3>{{ overdue_loans }}</h3></div><span class="metric-icon"><i class="bi bi-clock-history"></i></span></div></div></div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-lg-8">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                    <h5 class="card-title mb-0"><i class="bi bi-trophy text-warning me-2"></i>Top Borrowed Titles</h5>
+                    <span class="badge bg-light text-dark border">Most Circulated</span>
+                </div>
+                <div class="card-body">
+                    <div style="position: relative; height: 260px;">
+                        <canvas id="topBooksChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-header bg-white py-3">
+                    <h5 class="card-title mb-0"><i class="bi bi-pie-chart text-primary me-2"></i>Copy Status Breakdown</h5>
+                </div>
+                <div class="card-body d-flex flex-column justify-content-center">
+                    <div style="position: relative; height: 220px;">
+                        <canvas id="copyStatusChart"></canvas>
+                    </div>
+                    <div class="mt-3 text-center small text-muted">
+                        Total Physical Holdings: <strong>{{ total_copies }}</strong> copies
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-lg-8">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                    <h5 class="card-title mb-0"><i class="bi bi-graph-up text-primary me-2"></i>Circulation Velocity (Issues vs. Returns)</h5>
+                    <span class="badge bg-light text-dark border">Last 6 Months</span>
+                </div>
+                <div class="card-body">
+                    <div style="position: relative; height: 260px;">
+                        <canvas id="circulationChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                    <h5 class="card-title mb-0"><i class="bi bi-buildings text-info me-2"></i>Branch Copy Allocation</h5>
+                    <span class="badge bg-light text-dark border">By Department</span>
+                </div>
+                <div class="card-body">
+                    <div style="position: relative; height: 260px;">
+                        <canvas id="branchStockChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0">
+        <div class="card-body">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <h5 class="card-title mb-0">Branch-wise stock summary</h5>
+                <form method="get" class="d-flex gap-2">
+                    <label class="visually-hidden" for="branch-stock-search">Search branches</label>
+                    <input class="form-control form-control-sm" id="branch-stock-search" name="branch_search" value="{{ branch_search }}" placeholder="Search branch">
+                    <button class="btn btn-sm btn-outline-primary" type="submit">Search</button>
+                    {% if branch_search %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'library:dashboard' %}">Clear</a>{% endif %}
+                </form>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Branch</th><th>Code</th><th>Students</th><th>Active loans</th>
+                            <th>Total active</th><th>Available</th><th>Issued</th><th>Reserved</th>
+                            <th>Damaged</th><th>Lost</th><th>Withdrawn</th><th>Report</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for branch in branch_stats %}
+                        <tr>
+                            <td>{{ branch.name }}</td>
+                            <td>{{ branch.code }}</td>
+                            <td>{{ branch.students }}</td>
+                            <td>{{ branch.active_loans }}</td>
+                            <td>{{ branch.total_copies }}</td>
+                            <td>{{ branch.available_copies }}</td>
+                            <td>{{ branch.issued_copies }}</td>
+                            <td>{{ branch.reserved_copies }}</td>
+                            <td>{{ branch.damaged_copies }}</td>
+                            <td>{{ branch.lost_copies }}</td>
+                            <td>{{ branch.withdrawn_copies }}</td>
+                            <td><a class="btn btn-sm btn-outline-primary" href="{% url 'library:report_branch_inventory' %}?branch={{ branch.pk }}">Details</a></td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="12" class="text-center text-muted">No branch data matches this search.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+{{ top_books_chart|json_script:"top-books-chart-data" }}
+{{ copy_status_chart|json_script:"copy-status-chart-data" }}
+{{ circulation_chart|json_script:"circulation-chart-data" }}
+{{ branch_stock_chart|json_script:"branch-stock-chart-data" }}
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    if (typeof Chart === 'undefined') {
+        console.warn('Chart.js not loaded');
+        return;
+    }
+
+    // 1. Top Borrowed Books Horizontal Bar Chart (Shown First)
+    const topData = JSON.parse(document.getElementById('top-books-chart-data')?.textContent || '{}');
+    const topCtx = document.getElementById('topBooksChart');
+    if (topCtx && topData.labels) {
+        new Chart(topCtx, {
+            type: 'bar',
+            data: {
+                labels: topData.labels,
+                datasets: [{
+                    label: 'Times Borrowed',
+                    data: topData.data,
+                    backgroundColor: '#F59E0B',
+                    borderColor: '#D97706',
+                    borderWidth: 1,
+                    borderRadius: 6
+                }]
+            },
+            options: {
+                indexAxis: 'y',
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return ' ' + context.parsed.x + ' issues / loans';
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    x: { beginAtZero: true, ticks: { precision: 0 } },
+                    y: { grid: { display: false } }
+                }
+            }
+        });
+    }
+
+    // 2. Copy Status Distribution Donut Chart
+    const statusData = JSON.parse(document.getElementById('copy-status-chart-data')?.textContent || '{}');
+    const statusCtx = document.getElementById('copyStatusChart');
+    if (statusCtx && statusData.labels) {
+        new Chart(statusCtx, {
+            type: 'doughnut',
+            data: {
+                labels: statusData.labels,
+                datasets: [{
+                    data: statusData.data,
+                    backgroundColor: statusData.colors,
+                    borderWidth: 2,
+                    hoverOffset: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } }
+                },
+                cutout: '65%'
+            }
+        });
+    }
+
+    // 3. Circulation Velocity Chart (Issues vs Returns)
+    const circData = JSON.parse(document.getElementById('circulation-chart-data')?.textContent || '{}');
+    const circCtx = document.getElementById('circulationChart');
+    if (circCtx && circData.labels) {
+        new Chart(circCtx, {
+            type: 'bar',
+            data: {
+                labels: circData.labels,
+                datasets: [
+                    {
+                        label: 'Issues',
+                        data: circData.issues,
+                        backgroundColor: '#1E40AF',
+                        borderRadius: 6,
+                    },
+                    {
+                        label: 'Returns',
+                        data: circData.returns,
+                        backgroundColor: '#0D9488',
+                        borderRadius: 6,
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'top' },
+                    tooltip: { mode: 'index', intersect: false }
+                },
+                scales: {
+                    y: { beginAtZero: true, ticks: { precision: 0 } },
+                    x: { grid: { display: false } }
+                }
+            }
+        });
+    }
+
+    // 4. Branch Stock Allocation Chart
+    const branchData = JSON.parse(document.getElementById('branch-stock-chart-data')?.textContent || '{}');
+    const branchCtx = document.getElementById('branchStockChart');
+    if (branchCtx && branchData.labels) {
+        new Chart(branchCtx, {
+            type: 'bar',
+            data: {
+                labels: branchData.labels,
+                datasets: [{
+                    label: 'Copies Allocated',
+                    data: branchData.data,
+                    backgroundColor: '#6366F1',
+                    borderRadius: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false }
+                },
+                scales: {
+                    y: { beginAtZero: true, ticks: { precision: 0 } },
+                    x: { grid: { display: false } }
+                }
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

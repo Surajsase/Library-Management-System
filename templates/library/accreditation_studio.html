@@ -1,0 +1,63 @@
+{% extends 'base.html' %}
+{% block title %}Accreditation Evidence Studio{% endblock %}
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+        <div>
+            <h2 class="mb-1">Accreditation Evidence Studio</h2>
+            <p class="text-muted mb-0">Generate traceable library evidence, attach source documents, and route reports for independent review.</p>
+        </div>
+    </div>
+    <div class="alert alert-info">
+        Reports summarize records available in this system. They are supporting evidence, not an automatic declaration of NAAC, NBA, or other framework compliance.
+    </div>
+
+    <div class="row g-4">
+        <div class="col-xl-4">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <h5 class="card-title">Generate a report</h5>
+                    <p class="small text-muted">Metrics are snapshotted for the selected date range. Add supporting documents before submitting for review.</p>
+                    <form method="post" novalidate>
+                        {% csrf_token %}
+                        {% for field in form %}
+                        <div class="mb-3">
+                            <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                            {{ field }}
+                            {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+                            {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                        </div>
+                        {% endfor %}
+                        {% for error in form.non_field_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
+                        <button class="btn btn-primary" type="submit"><i class="bi bi-file-earmark-bar-graph me-1"></i>Generate evidence report</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-8">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white"><h5 class="mb-0">Evidence reports</h5></div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead><tr><th>Report</th><th>Branch</th><th>Period</th><th>Status</th><th>Created by</th><th></th></tr></thead>
+                        <tbody>
+                            {% for report in reports %}
+                            <tr>
+                                <td><strong>{{ report.title }}</strong><div class="small text-muted">{{ report.framework }}{% if report.criterion %} · {{ report.criterion }}{% endif %}</div></td>
+                                <td>{{ report.branch.name|default:'All branches' }}</td>
+                                <td>{{ report.period_start }} – {{ report.period_end }}</td>
+                                <td><span class="badge {% if report.status == 'approved' %}bg-success{% elif report.status == 'needs_changes' %}bg-danger{% elif report.status == 'submitted' %}bg-primary{% else %}bg-secondary{% endif %}">{{ report.get_status_display }}</span></td>
+                                <td>{{ report.created_by.get_full_name|default:report.created_by.username|default:'Former staff' }}</td>
+                                <td><a class="btn btn-sm btn-outline-primary" href="{% url 'library:accreditation_report_detail' report.pk %}">Open</a></td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="6" class="text-center text-muted py-4">No evidence reports yet. Generate one to get started.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

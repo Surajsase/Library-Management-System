@@ -1,0 +1,104 @@
+{% extends 'base.html' %}
+{% block title %}Multi-Branch Operations Center{% endblock %}
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="mb-4">
+        <h2 class="mb-1">Multi-Branch Operations Center</h2>
+        <p class="text-muted mb-0">Branch-scoped view of collection health, circulation, queues, audits, and copy transfers.</p>
+    </div>
+
+    {% if not has_branch_access %}
+    <div class="alert alert-warning">
+        <strong>No branches are assigned to your librarian account.</strong>
+        Ask an administrator to assign your branch access before using operational tools.
+    </div>
+    {% else %}
+    <div class="row g-3 mb-4">
+        {% for metric in branch_metrics %}
+        <div class="col-12 col-xl-6">
+            <section class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                    <div><h5 class="mb-0">{{ metric.branch.name }}</h5><small class="text-muted">{{ metric.branch.code }}</small></div>
+                    <a href="{% url 'library:report_branch_inventory' %}?branch={{ metric.branch.pk }}" class="btn btn-sm btn-outline-primary">View stock</a>
+                </div>
+                <div class="card-body">
+                    <div class="row g-3 text-center">
+                        <div class="col-6 col-md-3"><div class="border rounded p-2"><strong class="d-block fs-5">{{ metric.total_copies }}</strong><small class="text-muted">Active copies</small></div></div>
+                        <div class="col-6 col-md-3"><div class="border rounded p-2"><strong class="d-block fs-5 text-success">{{ metric.available_copies }}</strong><small class="text-muted">Available</small></div></div>
+                        <div class="col-6 col-md-3"><a class="border rounded p-2 d-block text-decoration-none text-reset" href="{% url 'library:branch_active_loans' metric.branch.pk %}"><strong class="d-block fs-5 text-primary">{{ metric.active_loans }}</strong><small class="text-muted">Active loans</small></a></div>
+                        <div class="col-6 col-md-3"><div class="border rounded p-2"><strong class="d-block fs-5 text-warning">{{ metric.reservation_queue }}</strong><small class="text-muted">Queue entries*</small></div></div>
+                        <div class="col-6 col-md-3"><div class="border rounded p-2"><strong class="d-block fs-5">{{ metric.open_audits }}</strong><small class="text-muted">Open audits</small></div></div>
+                        <div class="col-6 col-md-3"><div class="border rounded p-2"><strong class="d-block fs-5">{{ metric.transfers_in_transit }}</strong><small class="text-muted">Copies moving</small></div></div>
+                        <div class="col-6 col-md-3"><div class="border rounded p-2"><strong class="d-block fs-5">{{ metric.incoming_transfers }}</strong><small class="text-muted">Incoming transfers</small></div></div>
+                        <div class="col-6 col-md-3"><div class="border rounded p-2"><strong class="d-block fs-5">{{ metric.outgoing_transfers }}</strong><small class="text-muted">Outgoing transfers</small></div></div>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2 mt-3">
+                        <a class="btn btn-sm btn-outline-secondary" href="{% url 'library:inventory_audits' %}">Stock audits</a>
+                        <a class="btn btn-sm btn-outline-secondary" href="{% url 'library:reservation_list' %}">Reservation queue</a>
+                        <a class="btn btn-sm btn-outline-secondary" href="{% url 'library:branch_active_loans' metric.branch.pk %}">Active loans</a>
+                    </div>
+                    <p class="small text-muted mt-3 mb-0">*Queue entries are active title-level reservations for books with copies at this branch.</p>
+                </div>
+            </section>
+        </div>
+        {% endfor %}
+    </div>
+
+    <div class="row g-4">
+        <div class="col-xl-4">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <h5 class="card-title">Request a copy transfer</h5>
+                    <p class="text-muted small">The selected available copy is held from circulation until the transfer is cancelled or received.</p>
+                    <form method="post" novalidate>
+                        {% csrf_token %}
+                        {% for field in transfer_form %}
+                        <div class="mb-3">
+                            <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                            {{ field }}
+                            {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+                            {% if field.errors %}<div class="text-danger small">{{ field.errors }}</div>{% endif %}
+                        </div>
+                        {% endfor %}
+                        <button type="submit" class="btn btn-primary">Request transfer</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-8">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white"><h5 class="mb-0">Copy transfers</h5></div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead><tr><th>Copy</th><th>From</th><th>To</th><th>Status</th><th>Updated</th><th>Action</th></tr></thead>
+                        <tbody>
+                            {% for transfer in transfers %}
+                            <tr>
+                                <td><strong>{{ transfer.book_copy.accession_number }}</strong><div class="small text-muted">{{ transfer.book_copy.book.title }}</div></td>
+                                <td>{{ transfer.source_branch.name }}</td>
+                                <td>{{ transfer.destination_branch.name }}</td>
+                                <td><span class="badge {% if transfer.status == 'received' %}bg-success{% elif transfer.status == 'in_transit' %}bg-primary{% elif transfer.status == 'cancelled' %}bg-secondary{% else %}bg-warning text-dark{% endif %}">{{ transfer.get_status_display }}</span></td>
+                                <td>{{ transfer.received_at|default:transfer.dispatched_at|default:transfer.requested_at|date:'M j, Y H:i' }}</td>
+                                <td>
+                                    <div class="d-flex flex-wrap gap-1">
+                                        {% if transfer.status == 'requested' and transfer.can_dispatch %}
+                                        <form method="post" action="{% url 'library:dispatch_copy_transfer' transfer.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-primary" type="submit">Dispatch</button></form>
+                                        <form method="post" action="{% url 'library:cancel_copy_transfer' transfer.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-danger" type="submit">Cancel</button></form>
+                                        {% elif transfer.status == 'in_transit' and transfer.can_receive %}
+                                        <form method="post" action="{% url 'library:receive_copy_transfer' transfer.pk %}">{% csrf_token %}<button class="btn btn-sm btn-success" type="submit">Mark received</button></form>
+                                        {% else %}-{% endif %}
+                                    </div>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="6" class="text-center text-muted py-4">No copy transfers recorded for your branches.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

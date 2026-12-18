@@ -1,0 +1,125 @@
+{% extends 'base.html' %}
+{% block title %}Inventory Management{% endblock %}
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <h2 class="mb-1">Inventory management</h2>
+            <p class="text-muted mb-0">Update copy condition, withdraw copies through an LCR, and review physical copies.</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{% url 'library:print_barcode_sheet' %}{% if q or selected_branch %}?q={{ q }}&branch={{ selected_branch }}{% endif %}" class="btn btn-outline-dark">
+                <i class="bi bi-printer me-1"></i> Spine Labels
+            </a>
+            <a href="{% url 'library:withdraw_copy' %}" class="btn btn-outline-danger">Withdraw a copy</a>
+            <a href="{% url 'library:report_lcr_withdrawals' %}" class="btn btn-outline-secondary">LCR report</a>
+            <a href="{% url 'library:inventory_audits' %}" class="btn btn-primary">
+                <i class="bi bi-clipboard-check me-1"></i> Stock audits
+            </a>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body">
+            <form method="get" class="row g-2 align-items-end">
+                <div class="col-md-4">
+                    <label class="form-label" for="inventory-q">Search</label>
+                    <input id="inventory-q" type="search" name="q" value="{{ q }}" class="form-control" placeholder="Accession, title, or author">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="inventory-branch">Branch</label>
+                    <select id="inventory-branch" name="branch" class="form-select">
+                        <option value="">All branches</option>
+                        <option value="unassigned" {% if selected_branch == 'unassigned' %}selected{% endif %}>Unassigned</option>
+                        {% for branch in branches %}
+                        <option value="{{ branch.pk }}" {% if selected_branch == branch.pk|stringformat:'s' %}selected{% endif %}>{{ branch.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="inventory-status">Status</label>
+                    <select id="inventory-status" name="status" class="form-select">
+                        <option value="">All statuses</option>
+                        {% for value, label in statuses %}
+                        <option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2 d-flex gap-2">
+                    <button type="submit" class="btn btn-outline-primary">Filter</button>
+                    <a href="{% url 'library:inventory_management' %}" class="btn btn-outline-secondary">Clear</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr><th>Accession</th><th>Book</th><th>Branch</th><th>Status</th><th>Condition notes</th><th>Update</th><th>Withdrawal</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for copy in copies %}
+                        <tr>
+                            <td class="fw-semibold">{{ copy.accession_number }}</td>
+                            <td>{{ copy.book.title }}</td>
+                            <td>{{ copy.branch.name|default:'Unassigned' }}</td>
+                            <td>
+                                <span class="badge {% if copy.status == 'available' %}bg-success{% elif copy.status == 'issued' %}bg-warning text-dark{% elif copy.status == 'damaged' or copy.status == 'lost' %}bg-danger{% else %}bg-secondary{% endif %}">
+                                    {{ copy.get_status_display }}{% if not copy.is_active %} · Inactive{% endif %}
+                                </span>
+                            </td>
+                            <td>
+                                {% if copy.status == 'issued' or copy.status == 'reserved' or copy.status == 'lost' or copy.status == 'withdrawn' %}
+                                    {{ copy.condition_notes|default:'-' }}
+                                    {% if copy.status == 'withdrawn' %}
+                                    <div class="small text-muted">See the LCR report.</div>
+                                    {% else %}
+                                    <div class="small text-muted">Manage this copy through circulation.</div>
+                                    {% endif %}
+                                {% else %}
+                                <form id="copy-inventory-{{ copy.pk }}" method="post" action="{% url 'library:update_copy_inventory' copy.pk %}" class="d-flex flex-column gap-2">
+                                    {% csrf_token %}
+                                    <select name="status" class="form-select form-select-sm" aria-label="Status for {{ copy.accession_number }}">
+                                        <option value="available" {% if copy.status == 'available' %}selected{% endif %}>Available</option>
+                                        <option value="damaged" {% if copy.status == 'damaged' %}selected{% endif %}>Damaged</option>
+                                        <option value="maintenance" {% if copy.status == 'maintenance' %}selected{% endif %}>Under maintenance</option>
+                                    </select>
+                                    <textarea name="condition_notes" class="form-control form-control-sm" rows="2" aria-label="Condition notes for {{ copy.accession_number }}" placeholder="Condition notes">{{ copy.condition_notes }}</textarea>
+                                </form>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if copy.status != 'issued' and copy.status != 'reserved' and copy.status != 'lost' and copy.status != 'withdrawn' %}
+                                <button type="submit" form="copy-inventory-{{ copy.pk }}" class="btn btn-sm btn-outline-primary">Save</button>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if copy.status == 'available' or copy.status == 'damaged' or copy.status == 'maintenance' %}
+                                <a class="btn btn-sm btn-outline-danger" href="{% url 'library:withdraw_copy' %}?copy={{ copy.pk }}">Withdraw with LCR</a>
+                                {% elif copy.status == 'withdrawn' %}
+                                <a class="btn btn-sm btn-outline-secondary" href="{% url 'library:report_lcr_withdrawals' %}">View report</a>
+                                {% else %}-{% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="7" class="text-center text-muted py-4">No copies match these filters.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% if copies.has_other_pages %}
+        <div class="card-footer bg-white d-flex justify-content-between align-items-center">
+            <span class="small text-muted">Page {{ copies.number }} of {{ copies.paginator.num_pages }}</span>
+            <div class="d-flex gap-2">
+                {% if copies.has_previous %}<a class="btn btn-sm btn-outline-secondary" href="?q={{ q|urlencode }}&branch={{ selected_branch|urlencode }}&status={{ selected_status|urlencode }}&page={{ copies.previous_page_number }}">Previous</a>{% endif %}
+                {% if copies.has_next %}<a class="btn btn-sm btn-outline-secondary" href="?q={{ q|urlencode }}&branch={{ selected_branch|urlencode }}&status={{ selected_status|urlencode }}&page={{ copies.next_page_number }}">Next</a>{% endif %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
